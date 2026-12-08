@@ -93,6 +93,22 @@ function shell(body) {
 const ph = (icon, title, sub, actions = '') => `<div class="ph"><div class="ic">${ic(icon, 'lg')}</div><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><span class="sp"></span>${actions}</div>`;
 const app = html => { $('#app').innerHTML = html; };
 
+/* زر العين: يظهر ويخفي أي خانة كلمة مرور في النظام */
+const EYE = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+function pwEyes() {
+  document.querySelectorAll('input[type=password]:not([data-eye])').forEach(i => {
+    i.dataset.eye = '1';
+    const w = document.createElement('span'); w.className = 'pwrap';
+    i.parentNode.insertBefore(w, i); w.appendChild(i);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'eye'; b.tabIndex = -1;
+    b.title = 'إظهار'; b.setAttribute('aria-label', 'إظهار كلمة المرور'); b.innerHTML = EYE;
+    b.onclick = () => { const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.innerHTML = show ? EYE_OFF : EYE; b.title = show ? 'إخفاء' : 'إظهار'; b.setAttribute('aria-label', (show ? 'إخفاء' : 'إظهار') + ' كلمة المرور'); i.focus(); };
+    w.appendChild(b);
+  });
+}
+new MutationObserver(pwEyes).observe(document.documentElement, { childList: true, subtree: true });
+
 const PAGES = () => ({ home: pHome, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, files: pFiles, settings: pSettings, account: pAccount });
 function render() {
   if (!db.members) return;

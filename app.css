@@ -406,3 +406,9 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin-bo
 .prf{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .prf .muted{font-size:12.5px}
 @media (max-width:1000px){.acc{grid-template-columns:1fr}.acc>.card:first-child{grid-row:auto}}
+
+/* زر العين لكلمة المرور */
+.pwrap{position:relative;display:block}
+.pwrap input{padding-left:44px !important}
+.pwrap .eye{position:absolute;left:6px;top:50%;transform:translateY(-50%);border:0;background:none;cursor:pointer;color:#64748b;padding:6px;display:flex;border-radius:8px}
+.pwrap .eye:hover{color:var(--navy,#0B2A4A);background:rgba(14,165,233,.08)}
