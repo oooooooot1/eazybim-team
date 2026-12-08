@@ -586,15 +586,14 @@ async function pLog() {
 function loginView(err) {
   app(`<div class="login"><div class="box"><div class="logo">eazy<b>BIM</b> · الفريق</div>
     <div class="card" style="margin-top:16px"><h2>تسجيل الدخول</h2>
-      <div class="field"><label>مفتاح الدخول</label><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…" dir="ltr"></div>
+      <div class="field"><label>مفتاح الدخول</label><input id="tok" type="password" autocomplete="off" placeholder="ghp_…" dir="ltr"></div>
       ${err ? `<div class="pill red" style="margin-bottom:10px">${esc(err)}</div>` : ''}
       <button class="btn" id="go" style="width:100%;justify-content:center">دخول</button>
       <div class="steps"><b>أول مرة؟ (مرة وحدة لكل جهاز)</b><ol>
-        <li>سوِّ حساب GitHub لو ما عندك، وقل للمدير اسم حسابك عشان يضيفك لمستودع الفريق، ووافق على الدعوة.</li>
-        <li>افتح <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">صفحة المفاتيح في GitHub</a>.</li>
-        <li>الاسم: «نظام الفريق». Resource owner: <b>${CFG.owner}</b>. Repository access: Only select → <b>${CFG.repo}</b>.</li>
-        <li>Permissions → Repository → <b>Contents: Read and write</b>. بعدين Generate.</li>
-        <li>انسخ المفتاح وحطه فوق. ينحفظ على جهازك بس.</li></ol></div>
+        <li>سوِّ حساب GitHub لو ما عندك، وقل للمدير اسم حسابك عشان يضيفك للفريق، ووافق على الدعوة اللي توصلك بالإيميل.</li>
+        <li>افتح <a href="https://github.com/settings/tokens/new?scopes=repo&description=%D9%86%D8%B8%D8%A7%D9%85%20%D9%81%D8%B1%D9%8A%D9%82%20eazyBIM" target="_blank" rel="noopener">صفحة إنشاء المفتاح</a> (الاسم والصلاحية <b>repo</b> محددة لك).</li>
+        <li>Expiration: اختر مدة (مثلاً 90 يوم)، وبعدين <b>Generate token</b> تحت.</li>
+        <li>انسخ المفتاح (يبدأ بـ ghp_) وحطه فوق. ينحفظ على جهازك بس.</li></ol></div>
       <div class="hint">المفتاح سرّي: لا ترسله لأحد ولا تحطه في القروب.</div></div></div></div>`);
   const go_ = async () => {
     const t = $('#tok').value.trim(); if (!t) return;
