@@ -11,6 +11,8 @@ const CHAN = ['اجتماع', 'واتساب', 'مكالمة', 'وجهًا لوج
 const ISTAT = ['جديدة', 'تحت الدراسة', 'صارت مهمة', 'بعد الإطلاق', 'مرفوضة'];
 const COLORS = ['#015AAC', '#0E9F8E', '#7C3AED', '#C2410C', '#0369A1', '#BE185D', '#4D7C0F', '#B45309'];
 const DEMO = /[?&]demo\b/.test(location.search);
+// للاختبار المحلي بس: خادم GitHub وهمي على localhost
+const API = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://api.github.com';
 
 /* ---------------- أدوات ---------------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -48,9 +50,9 @@ const b64e = s => { const b = new TextEncoder().encode(s); let x = ''; for (let 
 const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)));
 
 const GH = {
-  token: localStorage.getItem('ez_token') || '',
+  token: '',
   async api(path, opt = {}) {
-    const r = await fetch('https://api.github.com' + path, {
+    const r = await fetch(API + path, {
       ...opt, cache: 'no-store',
       headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + this.token, 'X-GitHub-Api-Version': '2022-11-28', ...(opt.headers || {}) }
     });
@@ -87,7 +89,7 @@ const LOCAL = { // وضع التجربة: يقرأ demo/ ويحفظ في الم�
 };
 const store = DEMO ? LOCAL : GH;
 
-const db = {}; let me = localStorage.getItem('ez_me') || ''; let ghLogin = ''; let lastSync = null;
+const db = {}; let me = ''; let SES = null; let lastSync = null;
 
 async function loadAll() {
   const res = await Promise.all(FILES.map(f => store.load(f)));
@@ -100,7 +102,7 @@ async function mutate(name, fn, msg) {
     const { data, sha } = await store.load(name);
     const out = fn(data);
     try {
-      await store.save(name, data, sha, `${me || ghLogin}: ${msg}`);
+      await store.save(name, data, sha, `${me}: ${msg}`);
       db[name] = data; lastSync = new Date(); return out;
     } catch (e) { if (e.status === 409 || e.status === 422) continue; throw e; }
   }
@@ -111,8 +113,9 @@ async function act(fn, ok = 'انحفظ') {
   catch (e) { console.error(e); toast(errMsg(e), true); }
 }
 function errMsg(e) {
-  if (e.status === 401) return 'المفتاح انتهى أو غلط. سجّل دخول من جديد.';
-  if (e.status === 403 || e.status === 404) return 'المفتاح ما عنده صلاحية على مستودع البيانات.';
+  if (e.status === 401) return 'مفتاح النظام انتهى. المدير يجدّده من «الفريق».';
+  if (e.status === 403) return 'GitHub رفض الطلب (زحمة أو صلاحية). جرّب بعد دقيقة.';
+  if (e.status === 404) return 'ما لقيت البيانات. تأكد من صلاحيات المفتاح.';
   if (!navigator.onLine) return 'ما فيه إنترنت.';
   return e.message || 'صار خطأ';
 }
@@ -155,7 +158,7 @@ const sortTasks = arr => arr.slice().sort((a, b) => {
   return r(a) - r(b) || PRI.indexOf(a.priority) - PRI.indexOf(b.priority) || (a.due || '9').localeCompare(b.due || '9') || a.id.localeCompare(b.id);
 });
 const meM = () => db.members.find(m => m.name === me) || {};
-const isAdmin = () => !!meM().admin;
+const isAdmin = () => DEMO ? !!meM().admin : !!(SES && SES.admin);
 
 /* ---------------- الواجهة ---------------- */
 const NAV = [
@@ -178,26 +181,26 @@ function shell(title, sub, actions, body) {
   return `<div class="shell"><aside class="side">
     <div class="brand"><span class="dot">e</span><span>eazy<b>BIM</b> · الفريق</span></div>
     <nav class="nav">${nav}</nav>
-    <div class="me">${av(me, 28)} <b>${esc(me)}</b>${esc(meM().role || '')}${DEMO ? ' · <span class="pill amber">تجربة</span>' : ''}<br><button id="switchMe">تبديل</button> · <button id="logout">خروج</button></div>
+    <div class="me">${av(me, 28)} <b>${esc(me)}</b>${esc(meM().role || '')}${DEMO ? ' · <span class="pill amber">تجربة</span>' : ''}<br><button id="acct">حسابي</button> · <button id="logout">خروج</button></div>
   </aside><main>
     <div class="top"><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><span class="sp"></span>
-    <span class="sync">${lastSync ? 'محدّث ' + lastSync.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+    <span class="sync">${lastSync ? 'محدّث ' + lastSync.toLocaleTimeString('ar-u-nu-latn', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
     <button class="btn ghost sm" id="refresh" title="تحديث">↻</button><button class="btn ghost sm mobonly" id="menu" title="القائمة">☰</button>${actions || ''}</div>
     ${body}</main><nav class="mob">${mob}</nav></div>`;
 }
 
 function render() {
   if (!db.members) return;
-  if (!me || !db.members.some(m => m.name === me)) return pickMe();
+  if (!me || !db.members.some(m => m.name === me)) { if (DEMO) return pickMe(); return app(`<div class="login"><div class="card">اسمك «${esc(me)}» مو موجود في الفريق. كلّم المدير. <button class="btn sm" onclick="logout()">خروج</button></div></div>`); }
   const P = { home: pHome, tasks: pTasks, decisions: pDecisions, daily: pDaily, ideas: pIdeas, launch: pLaunch, team: pTeam, log: pLog }[route];
   P();
   $('#refresh').onclick = () => refresh(true);
-  $('#logout').onclick = () => { if (confirm('تطلع من النظام على هالجهاز؟')) { localStorage.removeItem('ez_token'); localStorage.removeItem('ez_me'); location.reload(); } };
-  $('#switchMe').onclick = () => { me = ''; localStorage.removeItem('ez_me'); render(); };
+  $('#logout').onclick = () => { if (confirm('تطلع من النظام على هالجهاز؟')) { if (DEMO) { localStorage.removeItem('ez_demo_me'); location.reload(); } else logout(); } };
+  $('#acct').onclick = () => myAccount();
   $('#menu').onclick = () => modal(`<h2>${av(me, 30)} ${esc(me)}</h2><nav class="nav mnav">${NAV.map(([k, l, i]) => `<a href="#/${k}" class="${route === k ? 'on' : ''}"><span class="ico">${i}</span>${l}</a>`).join('')}</nav>
-    <div class="acts"><button class="btn ghost" id="mSw">تبديل الشخص</button><button class="btn ghost" id="mOut">خروج</button><span class="sp"></span><button class="btn ghost" id="cx">إغلاق</button></div>`, close => {
+    <div class="acts"><button class="btn ghost" id="mSw">حسابي</button><button class="btn ghost" id="mOut">خروج</button><span class="sp"></span><button class="btn ghost" id="cx">إغلاق</button></div>`, close => {
     $('#cx').onclick = close; document.querySelectorAll('.mnav a').forEach(a => a.addEventListener('click', close));
-    $('#mSw').onclick = () => { close(); $('#switchMe').click(); }; $('#mOut').onclick = () => { close(); $('#logout').click(); };
+    $('#mSw').onclick = () => { close(); myAccount(); }; $('#mOut').onclick = () => { close(); $('#logout').click(); };
   });
   document.querySelectorAll('[data-task]').forEach(e => e.onclick = ev => { ev.stopPropagation(); taskModal(e.dataset.task); });
   document.querySelectorAll('[data-dec]').forEach(e => e.onclick = ev => { ev.stopPropagation(); decModal(e.dataset.dec); });
@@ -543,7 +546,7 @@ function launchModal(id) {
 /* ---------- الفريق ---------- */
 function pTeam() {
   const rep = reportedToday();
-  app(shell('الفريق', '', isAdmin() ? '<button class="btn" id="add">+ شخص</button>' : '', `<div class="cards c3">${db.members.map(m => {
+  app(shell('الفريق', isAdmin() && !DEMO ? 'سوِّ لكل واحد حساب، وأرسل له اسم المستخدم وكلمة المرور.' : '', isAdmin() ? '<button class="btn" id="add">+ شخص</button>' + (DEMO ? '' : '<button class="btn ghost" id="tok">مفتاح GitHub</button>') : '', `<div class="cards c3">${db.members.map(m => {
     const o = openTasks().filter(t => t.owner === m.name), lt = o.filter(t => tState(t) === 'late').length;
     const dn = db.tasks.filter(t => t.owner === m.name && t.status === 'مكتملة' && t.doneAt && dayDiff(today(), t.doneAt) <= 7).length;
     const said = db.decisions.filter(d => d.who === m.name).length;
@@ -554,14 +557,16 @@ function pTeam() {
         <div class="kpi red" data-go="tasks?owner=${encodeURIComponent(m.name)}&st=late"><div class="n">${lt}</div><div class="l">متأخرة</div></div>
         <div class="kpi green"><div class="n">${dn}</div><div class="l">خلّص بالأسبوع</div></div>
         <div class="kpi violet" data-go="decisions?who=${encodeURIComponent(m.name)}&st=all"><div class="n">${said}</div><div class="l">قرارات قالها</div></div></div>
-      <div class="hint">${rep.has(m.name) ? '✓ سلّم تقرير اليوم' : 'ما سلّم تقرير اليوم'}${streak > 1 ? ` · ${streak} أيام ورا بعض` : ''}${m.github ? ` · GitHub: ${esc(m.github)}` : ''}</div></div>`;
+      <div class="hint">${rep.has(m.name) ? '✓ سلّم تقرير اليوم' : 'ما سلّم تقرير اليوم'}${streak > 1 ? ` · ${streak} أيام ورا بعض` : ''}</div>${isAdmin() && !DEMO ? `<div class="hint" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;border-top:1px solid var(--line);padding-top:8px">${m.username ? `الدخول: <b dir="auto">${esc(m.username)}</b><span style="flex:1"></span><button class="btn ghost sm" data-acc="reset:${esc(m.id)}">كلمة مرور جديدة</button>${m.name !== me ? `<button class="btn danger sm" data-acc="off:${esc(m.id)}">إيقاف</button>` : ''}` : `<span class="pill amber">ما له حساب</span><span style="flex:1"></span><button class="btn sm" data-acc="new:${esc(m.id)}">سوِّ له حساب</button>`}</div>` : ''}</div>`;
   }).join('')}</div>`));
   document.querySelectorAll('[data-mem]').forEach(b => b.onclick = () => memModal(b.dataset.mem));
+  document.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { const [mode, id] = b.dataset.acc.split(':'); accountFor(db.members.find(x => x.id === id), mode); });
   if ($('#add')) $('#add').onclick = () => memModal();
+  if ($('#tok')) $('#tok').onclick = () => renewToken();
 }
 function memModal(id) {
   const m = id ? db.members.find(x => x.id === id) : null;
-  const F = [[{ k: 'name', l: 'الاسم', req: 1 }, { k: 'role', l: 'الدور' }], [{ k: 'team', l: 'القسم', t: 'sel', o: db.settings.teams }, { k: 'github', l: 'حساب GitHub', ph: 'اختياري' }, { k: 'admin', l: 'مدير (يحذف ويعدّل الفريق)', t: 'chk' }]];
+  const F = [[{ k: 'name', l: 'الاسم', req: 1 }, { k: 'role', l: 'الدور' }], [{ k: 'team', l: 'القسم', t: 'sel', o: db.settings.teams }, { k: 'admin', l: 'مدير (يحذف ويعدّل الفريق)', t: 'chk' }]];
   modal(`<h2>${m ? 'تعديل' : 'شخص جديد'}</h2>${form(F, m || {})}<div class="hint">تغيير الاسم ما يغيّره في المهام والقرارات القديمة.</div><div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
     $('#cx').onclick = close;
     $('#sv').onclick = async () => {
@@ -577,59 +582,251 @@ async function pLog() {
   let L = [];
   try { L = await store.log(); } catch (e) { toast(errMsg(e), true); }
   const body = L.map(c => { const [w, ...r] = c.msg.split(': '); const who = r.length ? w : c.login; const what = r.length ? r.join(': ') : c.msg;
-    return `<div class="row" style="cursor:default">${av(who)}<div class="main"><div class="ttl">${esc(what)}</div><div class="meta">${esc(who)} · ${new Date(c.at).toLocaleString('ar-SA', { dateStyle: 'medium', timeStyle: 'short' })}</div></div></div>`; }).join('');
+    return `<div class="row" style="cursor:default">${av(who)}<div class="main"><div class="ttl">${esc(what)}</div><div class="meta">${esc(who)} · ${new Date(c.at).toLocaleString('ar-u-nu-latn-ca-gregory', { dateStyle: 'medium', timeStyle: 'short' })}</div></div></div>`; }).join('');
   if (route !== 'log') return;
   $('main .card').innerHTML = `<div class="rows">${body || '<div class="empty">ما فيه تغييرات.</div>'}</div>`;
 }
 
-/* ---------------- الدخول ---------------- */
-function loginView(err) {
+/* ---------------- الدخول والحسابات ----------------
+   مفتاح GitHub (واحد، من حساب المدير) مشفّر بمفتاح الفريق K في auth/t.json.
+   كل موظف له ملف u/<sha256(اسم المستخدم)>.json فيه K مشفّر بكلمة مروره (PBKDF2 + AES-GCM).
+   الملفات في مستودع عام بس كلها مشفّرة، وما فيها أسماء. */
+const AUTH = { owner: CFG.owner, repo: 'eazybim-team-auth', branch: 'main' };
+const ITER = 310000;
+const TE = new TextEncoder();
+const bytesB64 = u => { let x = ''; for (const b of u) x += String.fromCharCode(b); return btoa(x); };
+const b64Bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const normU = u => u.normalize('NFC').trim().toLowerCase();
+async function sha(s) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', TE.encode(s)))].map(b => b.toString(16).padStart(2, '0')).join(''); }
+async function pwKey(pw, salt) {
+  const base = await crypto.subtle.importKey('raw', TE.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+const rawKey = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function seal(key, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, TE.encode(JSON.stringify(obj)));
+  return { iv: bytesB64(iv), ct: bytesB64(new Uint8Array(ct)) };
+}
+async function unseal(key, box) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64Bytes(box.iv) }, key, b64Bytes(box.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function userBlob(pw, payload) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return { v: 1, iter: ITER, salt: bytesB64(salt), ...(await seal(await pwKey(pw, salt), payload)) };
+}
+async function openUser(blob, pw) { return unseal(await pwKey(pw, b64Bytes(blob.salt)), blob); }
+function genPw() {
+  const A = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(10));
+  const s = [...r].map(x => A[x % A.length]).join(''); return s.slice(0, 5) + '-' + s.slice(5);
+}
+function pwOk(p) { return p.length >= 8 && /\d/.test(p) && /[^\d]/.test(p); }
+
+async function authGet(path) {
+  const h = { Accept: 'application/vnd.github+json' }; if (GH.token) h.Authorization = 'Bearer ' + GH.token;
+  const r = await fetch(`${API}/repos/${AUTH.owner}/${AUTH.repo}/contents/${path}?ref=${AUTH.branch}&t=${Date.now()}`, { headers: h, cache: 'no-store' });
+  if (r.status === 404) return null;
+  if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+  const j = await r.json(); return { data: JSON.parse(b64d(j.content)), sha: j.sha };
+}
+const authPut = (path, data, sha, msg) => GH.api(`/repos/${AUTH.owner}/${AUTH.repo}/contents/${path}`, { method: 'PUT', body: JSON.stringify({ message: msg, content: b64e(JSON.stringify(data)), sha, branch: AUTH.branch }) });
+const authDel = (path, sha, msg) => GH.api(`/repos/${AUTH.owner}/${AUTH.repo}/contents/${path}`, { method: 'DELETE', body: JSON.stringify({ message: msg, sha, branch: AUTH.branch }) });
+const uPath = async u => `u/${await sha(normU(u))}.json`;
+
+function saveSession(s, remember) {
+  SES = s; GH.token = s.token; me = s.me;
+  sessionStorage.setItem('ez_s', JSON.stringify(s));
+  if (remember) localStorage.setItem('ez_s', JSON.stringify(s)); else localStorage.removeItem('ez_s');
+}
+function loadSession() { try { return JSON.parse(localStorage.getItem('ez_s') || sessionStorage.getItem('ez_s') || 'null'); } catch { return null; } }
+function logout() { localStorage.removeItem('ez_s'); sessionStorage.removeItem('ez_s'); location.reload(); }
+
+async function login(u, pw, remember) {
+  const f = await authGet(await uPath(u));
+  if (!f) throw new Error('اسم المستخدم أو كلمة المرور غلط');
+  let p; try { p = await openUser(f.data, pw); } catch { throw new Error('اسم المستخدم أو كلمة المرور غلط'); }
+  const t = await authGet('t.json'); if (!t) throw new Error('النظام ما انجهّز');
+  const { token } = await unseal(await rawKey(b64Bytes(p.k)), t.data);
+  saveSession({ token, k: p.k, me: p.member, u: normU(u), admin: !!p.admin }, remember);
+}
+
+function loginView(err, info) {
   app(`<div class="login"><div class="box"><div class="logo">eazy<b>BIM</b> · الفريق</div>
     <div class="card" style="margin-top:16px"><h2>تسجيل الدخول</h2>
-      <div class="field"><label>مفتاح الدخول</label><input id="tok" type="password" autocomplete="off" placeholder="ghp_…" dir="ltr"></div>
+      ${info ? `<div class="pill green" style="margin-bottom:10px">${esc(info)}</div>` : ''}
+      <div class="field"><label>اسم المستخدم</label><input id="lu" autocomplete="username" autocapitalize="none"></div>
+      <div class="field"><label>كلمة المرور</label><input id="lp" type="password" autocomplete="current-password"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:12px"><input type="checkbox" id="lr" style="width:auto" checked> تذكّر هالجهاز</label>
       ${err ? `<div class="pill red" style="margin-bottom:10px">${esc(err)}</div>` : ''}
       <button class="btn" id="go" style="width:100%;justify-content:center">دخول</button>
-      <div class="steps"><b>أول مرة؟ (مرة وحدة لكل جهاز)</b><ol>
-        <li>سوِّ حساب GitHub لو ما عندك، وقل للمدير اسم حسابك عشان يضيفك للفريق، ووافق على الدعوة اللي توصلك بالإيميل.</li>
-        <li>افتح <a href="https://github.com/settings/tokens/new?scopes=repo&description=%D9%86%D8%B8%D8%A7%D9%85%20%D9%81%D8%B1%D9%8A%D9%82%20eazyBIM" target="_blank" rel="noopener">صفحة إنشاء المفتاح</a> (الاسم والصلاحية <b>repo</b> محددة لك).</li>
-        <li>Expiration: اختر مدة (مثلاً 90 يوم)، وبعدين <b>Generate token</b> تحت.</li>
-        <li>انسخ المفتاح (يبدأ بـ ghp_) وحطه فوق. ينحفظ على جهازك بس.</li></ol></div>
-      <div class="hint">المفتاح سرّي: لا ترسله لأحد ولا تحطه في القروب.</div></div></div></div>`);
+      <div class="hint" style="margin-top:12px">ما عندك حساب؟ اطلبه من المدير.</div></div></div></div>`);
   const go_ = async () => {
-    const t = $('#tok').value.trim(); if (!t) return;
-    GH.token = t; $('#go').disabled = true;
-    try { await boot(true); localStorage.setItem('ez_token', t); }
-    catch (e) { GH.token = ''; loginView(errMsg(e)); }
+    const u = $('#lu').value, p = $('#lp').value; if (!u || !p) return;
+    $('#go').disabled = true; $('#go').textContent = 'يتحقق…';
+    try { await login(u, p, $('#lr').checked); await boot(); }
+    catch (e) { loginView(e.status ? errMsg(e) : e.message); }
   };
-  $('#go').onclick = go_; $('#tok').onkeydown = e => { if (e.key === 'Enter') go_(); };
+  $('#go').onclick = go_; $('#lp').onkeydown = e => { if (e.key === 'Enter') go_(); };
+  $('#lu').focus();
 }
-function pickMe() {
+
+/* الإعداد أول مرة: المدير يحط مفتاح GitHub ويسوّي حسابه */
+function setupView(err) {
   app(`<div class="login"><div class="box"><div class="logo">eazy<b>BIM</b> · الفريق</div>
-    <div class="card" style="margin-top:16px"><h2>مين أنت؟</h2><div class="people" style="grid-template-columns:1fr 1fr">${db.members.map(m => `<div class="person" data-me="${esc(m.name)}">${av(m.name, 40)}<div><div class="nm">${esc(m.name)}</div><div class="rl">${esc(m.role)}</div></div></div>`).join('')}</div>
-    <div class="hint" style="margin-top:10px">كل شي تكتبه ينحفظ باسمك.</div></div></div></div>`);
-  document.querySelectorAll('[data-me]').forEach(e => e.onclick = async () => {
-    me = e.dataset.me; localStorage.setItem('ez_me', me);
-    const m = db.members.find(x => x.name === me);
-    if (!DEMO && ghLogin && m && !m.github) { try { await mutate('members', arr => { const x = arr.find(a => a.id === m.id); if (!x.github) x.github = ghLogin; }, `ربط حساب ${ghLogin}`); } catch { } }
-    parseRoute(); render();
+    <div class="card" style="margin-top:16px"><h2>تجهيز النظام (مرة وحدة، للمدير بس)</h2>
+      <div class="steps"><b>مفتاح GitHub (دقيقة):</b><ol>
+        <li>افتح <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">صفحة المفتاح الجديد</a> وأنت داخل بحساب <b>${CFG.owner}</b>.</li>
+        <li>Token name: <b>نظام الفريق</b> · Expiration: <b>1 year</b> (أو Custom).</li>
+        <li>Repository access: <b>Only select repositories</b> واختر <b>${CFG.repo}</b> و<b>${AUTH.repo}</b>.</li>
+        <li>Permissions → Repository permissions → <b>Contents: Read and write</b>. بعدين <b>Generate token</b>.</li>
+        <li>انسخه وحطه تحت. ما ينحفظ مكشوف: يتشفّر، وما يطلع لأحد.</li></ol></div>
+      <div class="field"><label>مفتاح GitHub</label><input id="st" type="password" dir="ltr" placeholder="github_pat_…" autocomplete="off"></div>
+      <button class="btn ghost" id="chk">تحقّق من المفتاح</button>
+      <div id="s2" hidden style="margin-top:14px">
+        <div class="field"><label>أنت مين؟</label><select id="sm"></select></div>
+        <div class="grid2"><div class="field"><label>اسم المستخدم حقك</label><input id="su" autocapitalize="none"></div>
+        <div class="field"><label>كلمة المرور</label><input id="sp" type="password"><div class="hint">8 أحرف أو أكثر، فيها أرقام وحروف.</div></div></div>
+        <button class="btn" id="mk" style="width:100%;justify-content:center">جهّز النظام</button></div>
+      ${err ? `<div class="pill red" style="margin-top:10px">${esc(err)}</div>` : ''}</div></div></div>`);
+  $('#chk').onclick = async () => {
+    GH.token = $('#st').value.trim(); if (!GH.token) return;
+    try {
+      const d = await GH.load('members'); db.members = d.data;
+      await GH.api(`/repos/${AUTH.owner}/${AUTH.repo}`);
+      $('#sm').innerHTML = db.members.map(m => `<option value="${esc(m.id)}">${esc(m.name)} · ${esc(m.role)}</option>`).join('');
+      $('#s2').hidden = false; $('#chk').textContent = '✓ المفتاح شغّال'; $('#chk').disabled = true;
+    } catch (e) { setupView(e.status === 401 ? 'المفتاح غلط أو انتهى' : e.status === 404 ? `المفتاح ما يوصل للمستودعين (${CFG.repo} و${AUTH.repo})` : errMsg(e)); }
+  };
+  $('#mk').onclick = async () => {
+    const u = $('#su').value, pw = $('#sp').value, mid = $('#sm').value;
+    if (!u.trim()) return toast('اكتب اسم مستخدم', true);
+    if (!pwOk(pw)) return toast('كلمة المرور: 8 أحرف أو أكثر، فيها أرقام وحروف', true);
+    $('#mk').disabled = true;
+    try {
+      if (await authGet('t.json')) throw new Error('النظام متجهّز من قبل. ادخل من صفحة الدخول.');
+      const K = crypto.getRandomValues(new Uint8Array(32)), k = bytesB64(K);
+      const m = db.members.find(x => x.id === mid);
+      await authPut('t.json', { v: 1, ...(await seal(await rawKey(K), { token: GH.token })) }, undefined, 'تجهيز النظام');
+      await authPut(await uPath(u), await userBlob(pw, { k, member: m.name, admin: true, u: normU(u) }), undefined, 'حساب جديد');
+      saveSession({ token: GH.token, k, me: m.name, u: normU(u), admin: true }, true);
+      await mutate('members', arr => { const x = arr.find(a => a.id === mid); x.username = normU(u); x.admin = true; }, `جهّز النظام وسوّى حسابه`);
+      await boot();
+    } catch (e) { setupView(e.message); }
+  };
+}
+
+/* المدير: إنشاء حساب / كلمة مرور جديدة / إيقاف */
+async function accountFor(m, mode) {
+  if (mode === 'off') {
+    if (!confirm(`توقف حساب ${m.name}؟ ما يقدر يدخل بعدها.`)) return;
+    return act(async () => {
+      const p = await uPath(m.username), f = await authGet(p); if (f) await authDel(p, f.sha, 'إيقاف حساب');
+      await mutate('members', arr => { arr.find(a => a.id === m.id).username = ''; }, `أوقف حساب ${m.name}`);
+    }, 'انوقف الحساب');
+  }
+  const F = [[{ k: 'u', l: 'اسم المستخدم', req: 1, h: mode === 'reset' ? 'نفس اسمه، أو غيّره.' : 'بالإنجليزي أو العربي، مثل: osama' }, { k: 'p', l: 'كلمة المرور', req: 1, h: 'مولّدة قوية، يقدر يغيّرها من «حسابي».' }]];
+  modal(`<h2>${mode === 'reset' ? 'كلمة مرور جديدة' : 'حساب جديد'} · ${esc(m.name)}</h2>${form(F, { u: m.username || '', p: genPw() })}
+    <div class="acts"><button class="btn" id="sv">${mode === 'reset' ? 'حفظ' : 'سوِّ الحساب'}</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
+    $('#cx').onclick = close;
+    $('#sv').onclick = async () => {
+      const { u, p } = readForm(F);
+      if (!u) return toast('اكتب اسم المستخدم', true); if (!pwOk(p)) return toast('كلمة المرور: 8 أحرف أو أكثر، فيها أرقام وحروف', true);
+      $('#sv').disabled = true;
+      try {
+        const np = await uPath(u), ex = await authGet(np);
+        const own = m.username && normU(u) === m.username;
+        if (ex && !own) throw new Error('اسم المستخدم مأخوذ');
+        await authPut(np, await userBlob(p, { k: SES.k, member: m.name, admin: !!m.admin, u: normU(u) }), ex ? ex.sha : undefined, mode === 'reset' ? 'كلمة مرور جديدة' : 'حساب جديد');
+        if (m.username && !own) { const op = await uPath(m.username), of = await authGet(op); if (of) await authDel(op, of.sha, 'تغيير اسم مستخدم'); }
+        await mutate('members', arr => { arr.find(a => a.id === m.id).username = normU(u); }, `${mode === 'reset' ? 'جدّد كلمة مرور' : 'سوّى حساب'} ${m.name}`);
+        close();
+        const msg = `هلا ${m.name}،\nهذا دخولك لنظام فريق eazyBIM:\n${location.origin + location.pathname}\nاسم المستخدم: ${normU(u)}\nكلمة المرور: ${p}\nبعد ما تدخل تقدر تغيّرها من «حسابي».`;
+        modal(`<h2>✓ جاهز. أرسله لـ${esc(m.name)}</h2><textarea id="cp" style="min-height:150px" dir="rtl">${esc(msg)}</textarea>
+          <div class="hint">كلمة المرور ما تنحفظ عندنا ولا تطلع مرة ثانية. انسخها الحين، وأرسلها له بالخاص.</div>
+          <div class="acts"><button class="btn" id="cpy">نسخ</button><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">واتساب</a><span class="sp"></span><button class="btn ghost" id="cx">تم</button></div>`, c2 => {
+          $('#cx').onclick = () => { c2(); render(); };
+          $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('انسخ'); } catch { $('#cp').select(); } };
+        });
+      } catch (e) { $('#sv').disabled = false; toast(e.status ? errMsg(e) : e.message, true); }
+    };
+  });
+}
+function renewToken() {
+  modal(`<h2>تجديد مفتاح GitHub</h2><div class="hint" style="margin-bottom:10px">لما المفتاح ينتهي أو تبي تبدّله: سوِّ مفتاح جديد بنفس الطريقة (المستودعين ${CFG.repo} و${AUTH.repo}، Contents: Read and write) وحطه هنا. الحسابات تبقى زي ما هي.</div>
+    <div class="field"><label>المفتاح الجديد</label><input id="nt" type="password" dir="ltr"></div>
+    <div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
+    $('#cx').onclick = close;
+    $('#sv').onclick = async () => {
+      const t = $('#nt').value.trim(); if (!t) return;
+      const old = GH.token; GH.token = t;
+      try {
+        await GH.load('settings'); const f = await authGet('t.json');
+        await authPut('t.json', { v: 1, ...(await seal(await rawKey(b64Bytes(SES.k)), { token: t })) }, f.sha, 'تجديد المفتاح');
+        saveSession({ ...SES, token: t }, !!localStorage.getItem('ez_s')); close(); toast('انحفظ المفتاح الجديد');
+      } catch (e) { GH.token = old; toast(e.status === 401 ? 'المفتاح الجديد غلط' : errMsg(e), true); }
+    };
+  });
+}
+/* كل واحد: يغيّر اسم المستخدم أو كلمة المرور */
+function myAccount() {
+  if (DEMO) return toast('في وضع التجربة ما فيه حسابات');
+  modal(`<h2>حسابي · ${esc(me)}</h2>
+    <div class="field"><label>كلمة المرور الحالية</label><input id="a0" type="password" autocomplete="current-password"></div>
+    <div class="grid2"><div class="field"><label>اسم المستخدم</label><input id="a1" value="${esc(SES.u)}" autocapitalize="none"></div>
+    <div class="field"><label>كلمة مرور جديدة</label><input id="a2" type="password" autocomplete="new-password" placeholder="خلّها فاضية لو ما تبي تغيّرها"><div class="hint">8 أحرف أو أكثر، فيها أرقام وحروف.</div></div></div>
+    <div class="acts"><button class="btn" id="sv">حفظ</button><span class="sp"></span><button class="btn ghost" id="out">خروج من هالجهاز</button><button class="btn ghost" id="cx">إغلاق</button></div>`, close => {
+    $('#cx').onclick = close; $('#out').onclick = logout;
+    $('#sv').onclick = async () => {
+      const cur = $('#a0').value, nu = normU($('#a1').value), np = $('#a2').value;
+      if (!nu) return toast('اكتب اسم المستخدم', true); if (np && !pwOk(np)) return toast('كلمة المرور: 8 أحرف أو أكثر، فيها أرقام وحروف', true);
+      $('#sv').disabled = true;
+      try {
+        const op = await uPath(SES.u), of = await authGet(op); if (!of) throw new Error('حسابك موقوف');
+        let p; try { p = await openUser(of.data, cur); } catch { throw new Error('كلمة المرور الحالية غلط'); }
+        const pw = np || cur, path = await uPath(nu);
+        if (nu !== SES.u && await authGet(path)) throw new Error('اسم المستخدم مأخوذ');
+        await authPut(path, await userBlob(pw, { ...p, u: nu }), nu === SES.u ? of.sha : undefined, 'تحديث حساب');
+        if (nu !== SES.u) { await authDel(op, of.sha, 'تغيير اسم مستخدم'); await mutate('members', arr => { const x = arr.find(a => a.name === me); if (x) x.username = nu; }, 'غيّر اسم المستخدم حقه'); }
+        saveSession({ ...SES, u: nu }, !!localStorage.getItem('ez_s')); close(); toast('انحفظ حسابك');
+      } catch (e) { $('#sv').disabled = false; toast(e.status ? errMsg(e) : e.message, true); }
+    };
   });
 }
 
-async function boot(fromLogin) {
-  if (!DEMO) { const u = await GH.api('/user'); ghLogin = u.login; }
+function pickMe() { // وضع التجربة بس
+  app(`<div class="login"><div class="box"><div class="logo">eazy<b>BIM</b> · الفريق</div>
+    <div class="card" style="margin-top:16px"><h2>مين أنت؟ (تجربة)</h2><div class="people" style="grid-template-columns:1fr 1fr">${db.members.map(m => `<div class="person" data-me="${esc(m.name)}">${av(m.name, 40)}<div><div class="nm">${esc(m.name)}</div><div class="rl">${esc(m.role)}</div></div></div>`).join('')}</div></div></div></div>`);
+  document.querySelectorAll('[data-me]').forEach(e => e.onclick = () => { me = e.dataset.me; localStorage.setItem('ez_demo_me', me); parseRoute(); render(); });
+}
+
+let lastHead = '';
+async function head() { const b = await GH.api(`/repos/${CFG.owner}/${CFG.repo}/branches/${CFG.branch}`); return b.commit.sha; }
+async function boot() {
+  if (!DEMO) lastHead = await head().catch(() => '');
   await loadAll();
-  if (!DEMO && ghLogin && (!me || fromLogin)) { const m = db.members.find(x => x.github && x.github.toLowerCase() === ghLogin.toLowerCase()); if (m) { me = m.name; localStorage.setItem('ez_me', me); } }
+  if (!DEMO) { const m = db.members.find(x => x.name === me); if (m) SES.admin = !!m.admin; }
   parseRoute(); render();
 }
 async function refresh(manual) {
-  if (!$('#modal').hidden) return;
-  try { await loadAll(); if (route !== 'log') render(); if (manual) toast('تحدّث'); } catch (e) { if (manual) toast(errMsg(e), true); }
+  if (!$('#modal').hidden && !manual) return;
+  try {
+    if (!DEMO && !manual) { const h = await head(); if (h === lastHead) return; lastHead = h; }
+    await loadAll(); if (route !== 'log') render(); if (manual) toast('تحدّث');
+  } catch (e) { if (e.status === 401) { toast('المفتاح انتهى. كلّم المدير.', true); } else if (manual) toast(errMsg(e), true); }
 }
-setInterval(() => { if (document.visibilityState === 'visible' && db.members && me) refresh(); }, 60000);
+setInterval(() => { if (document.visibilityState === 'visible' && db.members && me) refresh(); }, 90000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && db.members && me) refresh(); });
 
 (async () => {
-  if (!DEMO && !GH.token) return loginView();
   app('<div class="login"><div class="logo">eazy<b>BIM</b> · الفريق</div></div>');
-  try { await boot(); } catch (e) { if (DEMO) { app(`<div class="empty">${esc(e.message)}</div>`); return; } loginView(errMsg(e)); }
+  if (DEMO) { me = localStorage.getItem('ez_demo_me') || ''; try { await boot(); } catch (e) { app(`<div class="empty">${esc(e.message)}</div>`); } return; }
+  const s = loadSession();
+  if (s && s.token) {
+    SES = s; GH.token = s.token; me = s.me;
+    try { await boot(); return; } catch (e) { if (e.status !== 401 && e.status !== 404) { toast(errMsg(e), true); } }
+    GH.token = ''; SES = null; me = ''; localStorage.removeItem('ez_s'); sessionStorage.removeItem('ez_s');
+  }
+  try { const t = await authGet('t.json'); t ? loginView() : setupView(); }
+  catch (e) { loginView(e.status === 403 ? 'GitHub زحمة الحين، جرّب بعد دقيقة' : errMsg(e)); }
 })();
