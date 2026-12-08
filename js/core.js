@@ -2,14 +2,15 @@
 'use strict';
 const CFG = { owner: 'oooooooot1', repo: 'eazybim-team-data', branch: 'main' };
 const AUTH = { owner: 'oooooooot1', repo: 'eazybim-team-auth', branch: 'main' };
-const FILES = ['members', 'settings', 'tasks', 'decisions', 'launch', 'daily', 'files', 'minutes'];
+const FILES = ['members', 'settings', 'tasks', 'decisions', 'launch', 'daily', 'files', 'minutes', 'chat'];
+const OBJ = new Set(['settings', 'chat']);
 const DEMO = /[?&]demo\b/.test(location.search);
 const API = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://api.github.com';
 
 const TSTAT = ['مقترحة', 'لم تبدأ', 'قيد التنفيذ', 'قيد المراجعة', 'بانتظار رد', 'مؤجلة', 'مكتملة', 'ملغاة'];
 const OTYPE = ['قرار', 'أمر/توجيه', 'ملاحظة', 'تنفيذ', 'مناقشة', 'تأجيل', 'إلغاء', 'موافقة', 'رفض'];
 const OSTAT = ['ساري', 'تغيّر', 'انتهى'];
-const CHAN = ['اجتماع', 'واتساب', 'مكالمة', 'وجهًا لوجه', 'إيميل'];
+const CHAN = ['اجتماع', 'محادثة النظام', 'واتساب', 'مكالمة', 'وجهًا لوجه', 'إيميل'];
 const ACCESS = { viewer: 'مشاهد', admin: 'أدمن', super: 'سوبر أدمن' };
 const FILECATS = ['عام', 'المنصة والتقنية', 'التسويق', 'التصاميم', 'العقود والقانوني', 'المحاضر والاجتماعات', 'المالية'];
 
@@ -126,15 +127,16 @@ const store = DEMO ? LOCAL : GH;
 const db = {}; let me = ''; let SES = null; let lastSync = null; let lastHead = '';
 async function loadAll() {
   const r = await Promise.all(FILES.map(f => store.get(`data/${f}.json`)));
-  FILES.forEach((f, i) => db[f] = r[i].text ? JSON.parse(r[i].text) : (f === 'settings' ? {} : []));
+  FILES.forEach((f, i) => db[f] = r[i].text ? JSON.parse(r[i].text) : (OBJ.has(f) ? {} : []));
   lastSync = new Date();
 }
-async function mutate(name, fn, msg) {
+async function mutate(name, fn, msg) { return mutatePath(`data/${name}.json`, OBJ.has(name) ? {} : [], fn, msg, d => db[name] = d); }
+async function mutatePath(path, def, fn, msg, done) {
   for (let a = 0; a < 4; a++) {
-    const { text, sha } = await store.get(`data/${name}.json`);
-    const data = text ? JSON.parse(text) : (name === 'settings' ? {} : []);
+    const { text, sha } = await store.get(path);
+    const data = text ? JSON.parse(text) : JSON.parse(JSON.stringify(def));
     const out = fn(data);
-    try { await store.put(`data/${name}.json`, JSON.stringify(data, null, 1), sha, `${me}: ${msg}`); db[name] = data; lastSync = new Date(); return out; }
+    try { await store.put(path, JSON.stringify(data, null, 1), sha, `${me}: ${msg}`); done && done(data); lastSync = new Date(); return out; }
     catch (e) { if (e.status === 409 || e.status === 422) continue; throw e; }
   }
   throw new Error('تعارض في الحفظ، جرّب مرة ثانية');

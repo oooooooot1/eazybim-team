@@ -590,7 +590,7 @@ pSettings.bind = () => {
 function dl(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
 async function loadLog() {
   try {
-    const L = await store.log(100);
+    const L = (await store.log(100)).filter(c => !/: رسالة$/.test(c.msg));
     $('#sbody').innerHTML = `<div class="card"><div class="ch">${ic('history', 'ic')} آخر 100 تغيير<span class="sp"></span><span class="muted" style="font-size:12.5px">كل تعديل باسم صاحبه</span></div><div class="feed">${L.map(c => { const [who, ...r] = c.msg.split(': '); const w = r.length ? who : '';
       return `<div class="fi" style="cursor:default">${w ? av(w, 32) : ic('history')}<div class="b"><div class="h">${w ? `<span class="nm">${esc(w)}</span>` : ''}<span class="tm">${esc(stamp(c.at))}</span></div><div class="t">${esc(r.length ? r.join(': ') : c.msg)}</div></div></div>`; }).join('') || '<div class="empty">ما فيه سجل</div>'}</div></div>`;
   } catch (e) { $('#sbody').innerHTML = `<div class="card empty">${esc(errMsg(e))}</div>`; }

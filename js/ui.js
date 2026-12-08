@@ -74,13 +74,14 @@ function shell(body) {
   const nav = NAV.filter(n => allowed(n[0])).map(([k, l, i]) => `<a href="#/${k}" class="${route === k ? 'on' : ''}">${ic(i)}<span>${l}</span>${badge[k] ? `<span class="cnt">${badge[k]}</span>` : ''}</a>`).join('');
   const n = notes(), nn = n.filter(x => x.fresh).length;
   return `<div class="shell"><aside class="side" id="side">
-    <a class="logo" href="#/home"><img src="assets/logo-dark.png" alt="eazyBIM"></a><div class="tag">نظام إدارة الفريق الداخلي</div>
+    <a class="logo" href="#/home"><img src="assets/logo-dark.png" alt="eazyBIM"></a>
     <div class="who" id="who" style="cursor:pointer" title="حسابي">${av(me, 46)}<div><b>${esc(me)}</b><small>${esc(ACCESS[access()])}${DEMO ? ' · تجربة' : ''}</small></div></div>
     <nav class="nav">${nav}</nav>
-    <div class="foot">${lastSync ? 'آخر تحديث ' + lastSync.toLocaleTimeString('ar-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : ''} · <a id="refresh" style="color:#9DB2CF">تحديث</a><br>البيانات محفوظة في GitHub (خاص)</div>
+    <div class="foot"><button class="chatbtn" data-chat>${ic('msg')}<span>المحادثات</span>${chatUnread() ? `<span class="cnt">${chatUnread()}</span>` : ''}</button></div>
   </aside><main>
     <div class="topbar">
       <button class="iconbtn burger" id="burger" title="القائمة">${ic('menu')}</button>
+      <button class="iconbtn burger" data-chat title="المحادثات">${ic('msg')}${chatUnread() ? `<span class="dot">${chatUnread()}</span>` : ''}</button>
       ${canEdit() ? `<div class="search">${ic('search')}<input id="gs" type="search" placeholder="ابحث في المهام والأوامر والمحاضر والملفات…" autocomplete="off"></div>` : ''}
       <span class="sp"></span>
       <span class="date">${ic('cal', 'sm')}${esc(longDay(today()))}</span>
@@ -104,7 +105,7 @@ function render() {
   if (render.keep) { window.scrollTo(0, y); render.keep = false; }
 }
 function bindShell() {
-  $('#refresh').onclick = () => refresh(true);
+  $$('[data-chat]').forEach(b => b.onclick = () => { $('#side').classList.remove('open'); openChat(); });
   $('#who').onclick = $('#acct').onclick = e => acctMenu(e.currentTarget);
   $('#burger').onclick = () => { $('#side').classList.toggle('open'); };
   $$('#side .nav a').forEach(a => a.addEventListener('click', () => $('#side').classList.remove('open')));
