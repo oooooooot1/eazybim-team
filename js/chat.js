@@ -195,7 +195,7 @@ function lightbox(src) {
 function updateBadges() {
   const u = chatUnread();
   $$('[data-chat]').forEach(b => { let s = b.querySelector('.cnt,.dot'); if (!u) { s && s.remove(); return; } if (!s) { s = document.createElement('span'); s.className = b.classList.contains('iconbtn') ? 'dot' : 'cnt'; b.appendChild(s); } s.textContent = u; });
-  document.title = (u ? `(${u}) ` : '') + 'فريق eazyBIM · نظام الإدارة';
+  titleBadge();
 }
 /* رأس الفرع بطلب مشروط (ETag): رد 304 «ما تغيّر شي» ما ينحسب من حد GitHub (5000 بالساعة للفريق كله) */
 async function chatHead() {
@@ -208,11 +208,11 @@ async function chatHead() {
 async function chatTick() {
   clearTimeout(CH.t); if (CH.busy) return; CH.busy = true;
   try {
-    if (me && db.members && document.visibilityState === 'visible') {
+    if (me && db.members) {
       let changed = DEMO;
-      if (!DEMO) { const h = await chatHead(); changed = h !== CH.head; CH.head = h; }
+      if (!DEMO) { const h = await chatHead(), first = !CH.head; changed = h !== CH.head; CH.head = h; if (changed && !first && h !== lastHead) refresh(false, h); }
       if (changed) {
-        const before = chatUnread(), r = await store.get('data/chat.json'); db.chat = r.text ? JSON.parse(r.text) : {};
+        const before = chatUnread(), prevIdx = JSON.parse(JSON.stringify(db.chat || {})), r = await store.get('data/chat.json'); db.chat = r.text ? JSON.parse(r.text) : {};
         if (CH.open) {
           const c = CH.conv && db.chat[CH.conv], have = CH.conv && (CH.msgs[CH.conv] || []).filter(m => !m.pending && !m.fail).length;
           if (c && c.n !== have) { await loadConv(CH.conv); renderMsgs(); }
@@ -220,7 +220,7 @@ async function chatTick() {
           await prefetch();
         }
         const after = chatUnread();
-        if (after > before) { if (pref('chatSound')) chatBeep(); if (!(CH.open && CH.conv) && pref('chatToast')) { const c = convList().find(x => unreadOf(x)); if (c) toast(`💬 رسالة جديدة${c.group ? ' في قروب الفريق' : ' من ' + c.name}`); } }
+        if (after > before) await chatNotify(prevIdx);
         updateBadges();
       }
     }
@@ -228,5 +228,15 @@ async function chatTick() {
   CH.busy = false; CH.t = setTimeout(chatTick, CH.open ? 5000 : 30000);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) chatTick(); });
+/* إشعار لكل محادثة وصلتها رسالة جديدة: اسم المرسل ونص الرسالة */
+async function chatNotify(prev) {
+  const viewing = CH.open && CH.conv && document.visibilityState === 'visible' && document.hasFocus();
+  const L = convList().filter(c => c.last && c.last.by !== me && unreadOf(c) && (c.last.n || 0) > ((prev[c.id] || {}).n || 0) && !(viewing && CH.conv === c.id)).slice(0, 3);
+  for (const c of L) {
+    let lm = null; try { const r = await store.get(chPath(c.id)); const M = r.text ? JSON.parse(r.text) : []; lm = M[M.length - 1]; } catch { }
+    const who = (lm && lm.by) || c.last.by, txt = !lm ? 'رسالة جديدة' : lm.kind === 'img' ? '📷 صورة' + (lm.text ? ': ' + lm.text : '') : lm.kind === 'voice' ? '🎤 رسالة صوتية' : lm.text || 'رسالة جديدة';
+    notify({ title: c.group ? `💬 ${who} في قروب الفريق` : `💬 ${who}`, body: txt.slice(0, 160), icon: '💬', sound: 'msg', tag: 'chat-' + c.id, target: { chat: c.id } });
+  }
+}
 /* نغمة قصيرة للرسالة الجديدة */
-function chatBeep() { try { const a = chatBeep.ac = chatBeep.ac || new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(880, a.currentTime); o.frequency.setValueAtTime(1320, a.currentTime + .09); g.gain.setValueAtTime(.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(.18, a.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .28); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .3); } catch { } }
+function chatBeepOld() { try { const a = chatBeep.ac = chatBeep.ac || new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(880, a.currentTime); o.frequency.setValueAtTime(1320, a.currentTime + .09); g.gain.setValueAtTime(.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(.18, a.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .28); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .3); } catch { } }

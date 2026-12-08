@@ -57,18 +57,19 @@ function pHome() {
   const done = T.filter(t => t.status === 'مكتملة').length, prog = T.filter(t => ['قيد التنفيذ', 'قيد المراجعة', 'بانتظار رد'].includes(t.status)).length, late = lateTasks().length;
   const pct = overallProgress(), act = db.members.filter(m => activeToday(m.name)).length;
   const tab = q.ht || 'cur', L = homeTabs(), list = L[tab].list;
-  const st = (cls, icon, label, n, extra = '') => `<div class="card st ${cls}" ${extra}><div><div class="l">${label}</div><div class="n">${n}</div></div><div class="k">${ic(icon, 'lg')}</div></div>`;
+  const st = (cls, icon, label, n, extra = '') => `<div class="st ${cls}" ${extra}><div class="tx"><div class="l">${label}</div><div class="n">${n}</div></div><div class="k">${icon}</div></div>`;
+  const BIG = { layers: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 16.5 9.5 5 9.5-5" opacity=".55"/></svg>', check: '<svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" stroke-width="2.6"/></svg>', ring: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" opacity=".22" stroke-width="3"/><path d="M12 4a8 8 0 1 1-7.4 5" stroke-width="3"/></svg>', bang: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5.5v9" stroke-width="3"/><circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/></svg>' };
   return `<div class="dash">
-    <div class="c12 kstats">
-      <div class="card pgc"><div class="h">${ic('reports', 'ic')} تقدّم المشروع العام</div><div class="prog"><div class="bar"><i style="width:${pct}%"></i></div><span class="pc">%${pct}</span></div></div>
-      ${st('blue', 'layers', 'إجمالي المهام', T.length)}
-      ${st('green', 'check', 'مكتملة', done)}
-      ${st('teal', 'loader', 'قيد التنفيذ', prog)}
-      ${st('red', 'alert', 'المهام المتأخرة', late, canEdit() ? 'data-go="tasks?tab=late" style="cursor:pointer"' : '')}
-    </div>
-    <div class="c5">${launchCard()}</div>
-    <div class="card c7"><div class="ch">${ic('team', 'ic')} فريق العمل<span class="muted" style="font-size:12.5px;font-weight:700;margin-inline-start:8px">${act} نشط اليوم</span><span class="sp"></span>${canEdit() ? `<button class="btn soft sm" id="addD">${ic('edit', 'sm')} سجّل إنجاز اليوم</button>` : ''}</div>
+    <div class="c4 dl">${launchCard()}</div>
+    <div class="card c8 dr"><div class="ch">${ic('team', 'ic')} فريق العمل<span class="muted" style="font-size:12.5px;font-weight:700;margin-inline-start:8px">${act} نشط اليوم</span><span class="sp"></span>${canEdit() ? `<button class="btn soft sm" id="addD">${ic('edit', 'sm')} سجّل إنجاز اليوم</button>` : ''}</div>
       <div class="team-strip">${db.members.map(m => `<div class="mem" ${canEdit() ? `data-go="tasks?tab=all&owner=${encodeURIComponent(m.name)}" style="cursor:pointer"` : ''} title="${activeToday(m.name) ? 'نشط اليوم' : 'ما له نشاط اليوم'}"><span class="on ${activeToday(m.name) ? 'yes' : ''}"></span>${av(m.name)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></div>`).join('')}</div></div>
+    <div class="card c4 dl pgc"><div class="h">${ic('reports', 'ic')} تقدّم المشروع العام</div><div class="prog"><div class="bar"><i style="width:${pct}%"></i></div><span class="pc">%${pct}</span></div></div>
+    <div class="card c8 dr kpis">
+      ${st('blue', BIG.layers, 'إجمالي المهام', T.length)}
+      ${st('green', BIG.check, 'مكتملة', done)}
+      ${st('teal', BIG.ring, 'قيد التنفيذ', prog)}
+      ${st('red', BIG.bang, 'المهام المتأخرة', late, canEdit() ? 'data-go="tasks?tab=late" style="cursor:pointer"' : '')}
+    </div>
     <div class="card c8"><div class="ch">${ic('tasks', 'ic')} المهام والأولويات<span class="sp"></span>${canEdit() ? `<button class="btn sm" id="addT">${ic('plus', 'sm')} إضافة مهمة</button><a class="btn ghost sm" data-go="tasks?tab=${L[tab].go}">عرض الكل (${list.length})</a>` : ''}</div>
       <div class="tabs" id="htabs">${Object.entries(L).map(([k, v]) => `<button data-ht="${k}" class="${tab === k ? 'on' : ''}">${v.l}<span class="c">${v.list.length}</span></button>`).join('')}</div>
       ${tab === 'ph' ? phaseList() : taskTable(sortTasks(list).slice(0, 8), L[tab].empty)}</div>
@@ -187,9 +188,9 @@ function taskModal(id, preset = {}) {
   const F = [
     [{ k: 'title', l: 'المهمة', req: 1, t: 'area', rows: 2 }],
     [{ k: 'owner', l: 'المسؤول', t: 'sel', o: names(), req: (S().rules || {}).requireOwner }, { k: 'priority', l: 'الأولوية', t: 'sel', o: PRIS().map(p => [p.name, `${p.name} (خلال ${p.sla} يوم)`]), blank: false }, { k: 'due', l: 'الموعد النهائي', t: 'date', h: (S().rules || {}).autoDueFromSla ? 'لو تركته فاضي ينحط حسب الأولوية' : '' }],
-    [{ k: 'status', l: 'الحالة', t: 'sel', o: TSTAT, blank: false }, { k: 'type', l: 'النوع', t: 'sel', o: S().types || [] }, { k: 'phase', l: 'المرحلة', t: 'sel', o: (S().phases || []).map(p => [p.id, p.name]) }],
-    [{ k: 'requestedBy', l: 'مين طلبها', t: 'sel', o: names() }, { k: 'team', l: 'الفريق', t: 'sel', o: S().teams || [] }, { k: 'section', l: 'القسم', list: S().sections || [] }],
-    [{ k: 'reviewOn', l: 'موعد مراجعة التأجيل', t: 'date' }, { k: 'decision', l: 'مرتبطة بأمر/قرار', t: 'sel', o: ordersSorted().map(d => [d.id, `${d.id} · ${d.who}: ${d.text.slice(0, 45)}`]) }, { k: 'beforeLaunch', l: 'لازم تخلص قبل الإطلاق', t: 'chk' }],
+    [{ k: 'status', l: 'الحالة', t: 'sel', o: TSTAT, blank: false }, { k: 'type', l: 'النوع', t: 'sel', o: S().types || [], add: 'types' }, { k: 'phase', l: 'المرحلة', t: 'sel', o: (S().phases || []).map(p => [p.id, p.name]), add: 'phases' }],
+    [{ k: 'requestedBy', l: 'مين طلبها', t: 'sel', o: names() }, { k: 'team', l: 'الفريق', t: 'sel', o: S().teams || [], add: 'teams' }, { k: 'section', l: 'القسم', list: S().sections || [] }],
+    [{ k: 'reviewOn', l: 'موعد مراجعة التأجيل', t: 'date' }, { k: 'beforeLaunch', l: 'لازم تخلص قبل الإطلاق', t: 'chk' }],
     [{ k: 'details', l: 'التفاصيل', t: 'area', rows: 3 }],
     [{ k: 'result', l: 'المخرجات / النتيجة', t: 'area', rows: 2, ph: 'وش انسلّم؟ رابط، ملف، ملاحظة…' }],
   ];
@@ -395,7 +396,7 @@ function pLaunch() {
 pLaunch.bind = () => { cdStart(); $('#addL').onclick = () => launchModal(); $$('[data-li]').forEach(r => r.onclick = () => launchModal(r.dataset.li)); };
 function launchModal(id) {
   const x = id ? db.launch.find(a => a.id === id) : null;
-  const F = [[{ k: 'item', l: 'البند', req: 1 }], [{ k: 'phase', l: 'المرحلة', t: 'sel', o: (S().phases || []).map(p => [p.id, p.name]) }, { k: 'owner', l: 'المسؤول', t: 'sel', o: names() }],
+  const F = [[{ k: 'item', l: 'البند', req: 1 }], [{ k: 'phase', l: 'المرحلة', t: 'sel', o: (S().phases || []).map(p => [p.id, p.name]), add: 'phases' }, { k: 'owner', l: 'المسؤول', t: 'sel', o: names() }],
     [{ k: 'due', l: 'الموعد', t: 'date' }, { k: 'status', l: 'الحالة', t: 'sel', o: LSTAT, blank: false }], [{ k: 'note', l: 'ملاحظة', t: 'area', rows: 2 }]];
   modal(`<h2>${ic('launch')} ${x ? esc(x.id) : 'بند جديد في خطة الإطلاق'}</h2>${form(F, { status: 'لم تبدأ', ...(x || {}), status: x && x.status === 'تم' ? 'مكتملة' : (x || {}).status || 'لم تبدأ' })}${hist(x)}
     <div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button><span class="sp"></span>${x && isSuper() ? `<button class="btn danger sm" id="del">${ic('trash', 'sm')} حذف</button>` : ''}</div>`, close => {
@@ -437,7 +438,7 @@ function resizePhoto(file, size = 160) {
 }
 function memberModal(id) {
   const m = id ? db.members.find(x => x.id === id) : null; let photo = m ? m.photo || '' : '';
-  const F = [[{ k: 'name', l: 'الاسم', req: 1, h: m ? 'الاسم ما يتغيّر عشان مهامه وأوامره مربوطة فيه' : '' }, { k: 'role', l: 'المسمّى', req: 1 }], [{ k: 'team', l: 'الفريق', t: 'sel', o: S().teams || [] }, { k: 'access', l: 'الصلاحية', t: 'sel', o: Object.entries(ACCESS), blank: false }]];
+  const F = [[{ k: 'name', l: 'الاسم', req: 1, h: m ? 'الاسم ما يتغيّر عشان مهامه وأوامره مربوطة فيه' : '' }, { k: 'role', l: 'المسمّى', req: 1 }], [{ k: 'team', l: 'الفريق', t: 'sel', o: S().teams || [], add: 'teams' }, { k: 'access', l: 'الصلاحية', t: 'sel', o: Object.entries(ACCESS), blank: false }]];
   modal(`<h2>${ic('user')} ${m ? esc(m.name) : 'شخص جديد'}</h2>
     <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><span id="pv">${m ? av(m.name, 72) : `<span class="av" style="width:72px;height:72px;background:#CBD5E1">${ic('user', 'lg')}</span>`}</span>
       <div><label class="btn ghost sm" style="cursor:pointer">${ic('upload', 'sm')} صورة<input type="file" accept="image/*" id="ph" hidden></label> <button class="btn ghost sm" id="phx">بدون صورة</button><div class="hint">تتصغّر تلقائي (160×160)</div></div></div>

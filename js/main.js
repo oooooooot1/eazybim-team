@@ -3,19 +3,25 @@
 async function boot() {
   if (!DEMO) lastHead = await GH.head().catch(() => '');
   await loadAll();
-  parseRoute(); render(); chatTick();
+  parseRoute(); render(); chatTick(); permCard();
 }
-async function refresh(manual) {
-  if (!manual && (!$('#modal').hidden || editorBusy())) return;
+async function refresh(manual, knownHead) {
+  if (!manual && editorBusy()) return;
+  if (refresh.busy) return; refresh.busy = true;
   try {
     if (manual && editorBusy()) { clearTimeout(ED.timer); await saveDoc(); }
-    if (!DEMO && !manual) { const h = await GH.head(); if (h === lastHead) return; lastHead = h; }
+    if (!DEMO && !manual) { const h = knownHead || await GH.head(); if (h === lastHead) return; lastHead = h; }
+    const before = snapDb();
     await loadAll();
+    if (!manual) diffNotify(before);
     if (route === 'minutes' && !ED.dirty) ED.html = null;
+    if (!$('#modal').hidden) { refresh.dirty = true; return; } // نافذة مفتوحة: نحدّث الصفحة بعد ما تنقفل
     render.keep = true; render(); if (manual) toast('تحدّث');
   } catch (e) { if (e.status === 401) toast('مفتاح النظام انتهى. السوبر أدمن يجدّده من الإعدادات.', true); else if (manual) toast(errMsg(e), true); }
+  finally { refresh.busy = false; }
 }
-setInterval(() => { if (document.visibilityState === 'visible' && db.members && me) refresh(); }, 90000);
+// احتياط: المتابعة الأساسية من chatTick (كل 30 ث بطلب مجاني)، وهذي كل 3 دقايق لو فات شي. تشتغل حتى والصفحة بالخلفية عشان الإشعارات
+setInterval(() => { if (db.members && me) refresh(); }, 180000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && db.members && me) refresh(); });
 
 (async () => {

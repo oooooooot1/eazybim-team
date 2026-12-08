@@ -112,6 +112,8 @@ new MutationObserver(pwEyes).observe(document.documentElement, { childList: true
 const PAGES = () => ({ home: pHome, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, files: pFiles, settings: pSettings, account: pAccount });
 function render() {
   if (!db.members) return;
+  // الدخول مربوط باسم المستخدم: لو اسم الشخص تغيّر من جهاز ثاني يلحقه هنا
+  if (!DEMO && SES) { const byU = db.members.find(m => (m.username || '') === SES.u); if (byU && byU.name !== me) { me = byU.name; saveSession({ ...SES, me }, !!localStorage.getItem('ez_s')); } }
   if (!me || !db.members.some(m => m.name === me)) { if (DEMO) return pickMe(); return app(`<div class="login"><div class="card box">اسمك «${esc(me)}» مو موجود في الفريق. كلّم المدير. <button class="btn sm" onclick="logout()">خروج</button></div></div>`); }
   // الحساب انوقف أو تبدّل اسم مستخدمه من جهاز ثاني: هالجهاز يطلع على طول
   if (!DEMO && SES && (meM().username || '') !== SES.u) { localStorage.removeItem('ez_s'); sessionStorage.removeItem('ez_s'); GH.token = ''; return loginView('حسابك انوقف أو تغيّر دخوله. ادخل من جديد، أو كلّم المدير.'); }
@@ -141,7 +143,7 @@ function modal(html, bind, wide) {
   const m = $('#modal'); m.innerHTML = `<div class="dlg" ${wide ? 'style="width:min(980px,100%)"' : ''}>${html}</div>`; m.hidden = false;
   m.onmousedown = e => { if (e.target === m) close(); };
   document.onkeydown = e => { if (e.key === 'Escape') close(); };
-  function close() { m.hidden = true; m.innerHTML = ''; document.onkeydown = null; }
+  function close() { m.hidden = true; m.innerHTML = ''; document.onkeydown = null; if (refresh.dirty) { refresh.dirty = false; render.keep = true; render(); } }
   bind && bind(close); const first = m.querySelector('input:not([type=checkbox]):not([readonly]),textarea'); if (first && !first.value && !m.querySelector('.ro')) first.focus();
   return close;
 }
@@ -164,13 +166,43 @@ function form(rows, v) {
     const val = v[fd.k] ?? fd.def ?? '';
     let inp;
     if (fd.t === 'area') inp = `<textarea id="f_${fd.k}" placeholder="${esc(fd.ph || '')}" ${fd.rows ? `style="min-height:${fd.rows * 26}px"` : ''}>${esc(val)}</textarea>`;
-    else if (fd.t === 'sel') inp = `<select id="f_${fd.k}">${opts(fd.o, val, fd.blank)}</select>`;
+    else if (fd.t === 'sel') inp = `<select id="f_${fd.k}" ${fd.add && canEdit() ? `data-add="${fd.add}"` : ''}>${opts(fd.o, val, fd.blank)}${fd.add && canEdit() ? `<option value="__add">＋ إضافة جديد…</option>` : ''}</select>`;
     else if (fd.t === 'chk') inp = `<label style="display:flex;gap:8px;align-items:center;font-weight:700;margin-top:26px;cursor:pointer"><input type="checkbox" id="f_${fd.k}" style="width:auto" ${val ? 'checked' : ''}>${esc(fd.l)}</label>`;
     else inp = `<input id="f_${fd.k}" type="${fd.t || 'text'}" value="${esc(val)}" placeholder="${esc(fd.ph || '')}" ${fd.list ? `list="dl_${fd.k}"` : ''}>${fd.list ? `<datalist id="dl_${fd.k}">${fd.list.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`;
     return `<div class="field" id="w_${fd.k}">${fd.t === 'chk' ? '' : `<label class="l">${esc(fd.l)}${fd.req ? ' <span class="req">*</span>' : ''}</label>`}${inp}${fd.h ? `<div class="hint">${fd.h}</div>` : ''}</div>`;
   }).join('')}</div>`).join('');
 }
-function readForm(rows) { const o = {}; rows.flat().forEach(fd => { const e = $('#f_' + fd.k); if (e) o[fd.k] = fd.t === 'chk' ? e.checked : e.value.trim(); }); return o; }
+/* «＋ إضافة جديد…» آخر أي قائمة (النوع، المرحلة، الفريق): يضيف بدون ما يروح للإعدادات */
+const ADD_L = { types: 'نوع المهمة', phases: 'المرحلة', teams: 'الفريق' };
+document.addEventListener('focusin', e => { const sl = e.target.closest && e.target.closest('select[data-add]'); if (sl && sl.value !== '__add') sl.dataset.prev = sl.value; });
+document.addEventListener('change', e => {
+  const sl = e.target.closest && e.target.closest('select[data-add]'); if (!sl || sl.value !== '__add') return;
+  const kind = sl.dataset.add, fld = sl.closest('.field'); sl.value = sl.dataset.prev || '';
+  if (fld.querySelector('.addrow')) return fld.querySelector('.addrow input').focus();
+  const row = document.createElement('div'); row.className = 'addrow';
+  row.innerHTML = `<input placeholder="اسم ${esc(ADD_L[kind] || '')} الجديد" maxlength="60"><button type="button" class="btn sm">إضافة</button><button type="button" class="btn ghost sm" title="إلغاء">${ic('x', 'sm')}</button>`;
+  fld.appendChild(row); const inp = row.querySelector('input'), [ok, no] = row.querySelectorAll('button'); inp.focus();
+  no.onclick = () => row.remove();
+  const save = async () => {
+    const name = inp.value.replace(/\s+/g, ' ').trim(); if (!name) return inp.focus();
+    ok.disabled = true; let val = name;
+    try {
+      await mutate('settings', st => {
+        if (kind === 'phases') {
+          const P = st.phases = st.phases || [], ex = P.find(p => p.name === name);
+          if (ex) { val = ex.id; return; }
+          const n = P.reduce((a, p) => Math.max(a, +String(p.id).slice(1) || 0), 0) + 1, ld = st.launchDate || addDays(today(), 14);
+          val = 'P' + n; P.push({ id: val, name, start: today(), end: ld < today() ? addDays(today(), 7) : ld, color: PALETTE[n % PALETTE.length] });
+        } else { const L = st[kind] = st[kind] || []; if (!L.includes(name)) L.push(name); }
+      }, `أضاف ${ADD_L[kind] || ''}: ${name}`);
+      const add = sl.querySelector('option[value="__add"]'), has = [...sl.options].some(o => o.value === val);
+      if (!has) { const o = document.createElement('option'); o.value = val; o.textContent = name; sl.insertBefore(o, add); }
+      sl.value = val; sl.dataset.prev = val; row.remove(); toast(`انضاف «${name}»`);
+    } catch (err) { ok.disabled = false; toast(errMsg(err), true); }
+  };
+  ok.onclick = save; inp.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); save(); } if (ev.key === 'Escape') { ev.stopPropagation(); row.remove(); } };
+});
+function readForm(rows) { const o = {}; rows.flat().forEach(fd => { const e = $('#f_' + fd.k); if (e) o[fd.k] = fd.t === 'chk' ? e.checked : e.value === '__add' ? '' : e.value.trim(); }); return o; }
 const names = () => (db.members || []).map(m => m.name);
 const hist = x => x ? `<div class="hist">${x.createdBy ? `أضافها ${esc(x.createdBy)} ${esc(stamp(x.createdAt))}` : ''}${x.updatedBy ? ` · آخر تعديل ${esc(x.updatedBy)} ${esc(stamp(x.updatedAt))}` : ''}</div>` : '';
 function confirmBox(text, yes = 'نعم') { return new Promise(res => { modal(`<h2>${ic('alert')} تأكيد</h2><p style="margin:0 0 6px">${text}</p><div class="acts"><button class="btn danger" id="y">${esc(yes)}</button><button class="btn ghost" id="n">إلغاء</button></div>`, c => { $('#y').onclick = () => { c(); res(true); }; $('#n').onclick = () => { c(); res(false); }; }); }); }
@@ -351,15 +383,15 @@ function renewToken() {
 const pref = (k, d = true) => { const v = localStorage.getItem('ez_pref_' + k); return v === null ? d : v === '1'; };
 let ACC = null;
 function pAccount() {
-  const m = meM(); if (!ACC || ACC.who !== me) ACC = { who: me, photo: m.photo || '', role: m.role || '' };
+  const m = meM(); if (!ACC || ACC.who !== me) ACC = { who: me, photo: m.photo || '', role: m.role || '', name: me };
   const big = ACC.photo ? `<span class="av" style="width:104px;height:104px;background-image:url('${esc(ACC.photo)}')"></span>` : `<span class="av" style="width:104px;height:104px;font-size:38px;background:${color(me)}">${esc(initial(me))}</span>`;
   const tg = (k, l, h) => `<label class="prf"><div><b>${l}</b><div class="muted">${h}</div></div><span class="switch"><input type="checkbox" data-pref="${k}" ${pref(k) ? 'checked' : ''}><span></span></span></label>`;
   return `${ph('user', 'حسابي', 'بياناتك الشخصية ودخولك وتفضيلاتك')}
   <div class="acc">
     <div class="card"><div class="ch">${ic('user', 'ic')} الملف الشخصي</div>
-      <div class="pf"><div id="accPv">${big}</div><div><b style="font-size:19px;color:var(--navy)">${esc(me)}</b><div class="muted">${esc(ACC.role)}${m.team ? ' · ' + esc(m.team) : ''}</div>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><label class="btn ghost sm" style="cursor:pointer">${ic('upload', 'sm')} غيّر الصورة<input type="file" accept="image/*" id="accPh" hidden></label>${ACC.photo ? `<button class="btn ghost sm" id="accPx">شيل الصورة</button>` : ''}</div></div></div>
-      <div class="g2"><div class="field"><label class="l">الاسم</label><input value="${esc(me)}" readonly><div class="hint">الاسم مربوط بالمهام والقرارات والمحادثات. تغييره من السوبر أدمن.</div></div>
+      <div class="pf"><label class="avpick" title="غيّر الصورة">${big}<span class="cam">${ic('upload', 'sm')}</span><input type="file" accept="image/*" id="accPh" hidden></label><div><b style="font-size:19px;color:var(--navy)">${esc(me)}</b><div class="muted">${esc(ACC.role)}${m.team ? ' · ' + esc(m.team) : ''}</div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn ghost sm" id="accPhB">${ic('upload', 'sm')} ${ACC.photo ? 'غيّر الصورة' : 'حط صورة'}</button>${ACC.photo ? `<button class="btn ghost sm" id="accPx">شيل الصورة</button>` : ''}</div></div></div>
+      <div class="g2"><div class="field"><label class="l">الاسم</label><input id="accName" value="${esc(ACC.name ?? me)}" maxlength="40"><div class="hint">لو غيّرته، يتغيّر في كل المهام والقرارات والمحادثات.</div></div>
         <div class="field"><label class="l">المسمّى الوظيفي</label><input id="accRole" value="${esc(ACC.role)}"></div></div>
       <div class="g2"><div class="field"><label class="l">العضوية (الصلاحية)</label><div class="ro-v"><span class="pill ${access() === 'super' ? 'navy' : access() === 'admin' ? '' : 'grey'}">${esc(ACCESS[access()])}</span>${isSuper() ? ' <a data-go="team" style="font-size:12.5px">تتغيّر من «الفريق والصلاحيات»</a>' : ''}</div></div>
         <div class="field"><label class="l">الفريق</label><div class="ro-v">${esc(m.team || '—')}</div></div></div>
@@ -374,10 +406,14 @@ function pAccount() {
       <div class="hint" style="margin-top:-4px">8 أحرف أو أكثر، فيها أرقام وحروف.</div>
       <div class="acts" style="margin-top:12px"><button class="btn" id="accPw">${ic('check', 'sm')} حفظ الدخول</button></div>`}</div>
 
-    <div class="card"><div class="ch">${ic('bell', 'ic')} التنبيهات</div>
-      ${tg('chatToast', 'تنبيه الرسائل الجديدة', 'يطلع لك إشعار صغير لما توصلك رسالة والمحادثات مقفلة')}
-      ${tg('chatSound', 'صوت مع الرسالة الجديدة', 'نغمة قصيرة مع الرسالة')}
-      <div class="muted" style="font-size:12px;margin-top:8px">هالتفضيلات محفوظة على هالجهاز.</div></div>
+    <div class="card"><div class="ch">${ic('bell', 'ic')} الإشعارات والصوت</div>
+      <div class="nst ${!canSys() ? 'bad' : Notification.permission === 'granted' ? 'ok' : Notification.permission === 'denied' ? 'bad' : ''}">${!canSys() ? 'هالمتصفح ما يدعم إشعارات النظام. على الآيفون: افتح النظام من Safari ← مشاركة ← «إضافة إلى الشاشة الرئيسية»، وافتحه من الأيقونة.' : Notification.permission === 'granted' ? '✓ إشعارات المتصفح شغّالة على هالجهاز.' : Notification.permission === 'denied' ? 'إشعارات المتصفح مقفلة. افتحها من القفل 🔒 جنب الرابط ← الإشعارات ← سماح، ثم حدّث الصفحة.' : 'إشعارات المتصفح مو مفعّلة على هالجهاز.'}
+        ${canSys() && Notification.permission === 'default' ? `<button class="btn sm" id="ntOn">${ic('bell', 'sm')} فعّل الإشعارات</button>` : ''}</div>
+      ${tg('sysNotify', 'إشعارات المتصفح', 'تطلع لك على الشاشة حتى لو النظام بالخلفية أو مصغّر')}
+      ${tg('chatSound', 'صوت التنبيه', 'نغمة مع كل رسالة أو مهمة أو إنجاز')}
+      ${tg('chatToast', 'بطاقة التنبيه داخل الصفحة', 'تطلع فوق يسار والنظام قدامك')}
+      <div class="acts" style="margin-top:10px"><button class="btn ghost sm" id="ntTest">${ic('bell', 'sm')} جرّب التنبيه</button></div>
+      <div class="muted" style="font-size:12px;margin-top:8px">يوصلك تنبيه لما: توصلك رسالة، تنضاف أو تنسند لك مهمة، أحد يخلّص مهمة، يتسجّل قرار أو إنجاز يوم، محضر أو ملف جديد، أو أحد يعلّق أو يذكرك. والإعدادات محفوظة على هالجهاز.</div></div>
 
     <div class="card"><div class="ch">${ic('logout', 'ic')} هالجهاز</div>
       <div class="muted" style="margin-bottom:12px">${DEMO ? 'وضع التجربة' : (localStorage.getItem('ez_s') ? 'هالجهاز متذكّر دخولك.' : 'دخولك ينتهي لما تقفل المتصفح.')}</div>
@@ -385,14 +421,26 @@ function pAccount() {
   </div>`;
 }
 pAccount.bind = () => {
-  $('#accPh').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { ACC.photo = await resizePhoto(f); ACC.role = $('#accRole').value; render.keep = true; render(); toast('اضغط «حفظ الملف» عشان تنحفظ الصورة'); } catch { toast('ما قدرت أقرأ الصورة', true); } };
-  const px = $('#accPx'); if (px) px.onclick = () => { ACC.photo = ''; ACC.role = $('#accRole').value; render.keep = true; render(); };
+  const keep = () => { ACC.role = $('#accRole').value; ACC.name = $('#accName').value; };
+  $('#accPhB').onclick = () => $('#accPh').click();
+  $('#accPh').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { keep(); ACC.photo = await resizePhoto(f); render.keep = true; render(); toast('اضغط «حفظ الملف» عشان تنحفظ الصورة'); } catch { toast('ما قدرت أقرأ الصورة', true); } };
+  const px = $('#accPx'); if (px) px.onclick = () => { keep(); ACC.photo = ''; render.keep = true; render(); };
   $('#accSv').onclick = async () => {
-    const role = $('#accRole').value.trim(); if (!role) return toast('اكتب المسمّى', true);
-    await act(() => mutate('members', arr => { const x = arr.find(a => a.name === me); if (x) { x.role = role; x.photo = ACC.photo; } }, 'حدّث ملفه الشخصي'), 'انحفظ ملفك');
+    const role = $('#accRole').value.trim(), nn = $('#accName').value.replace(/\s+/g, ' ').trim();
+    if (!nn) return toast('اكتب اسمك', true);
+    if (!role) return toast('اكتب المسمّى', true);
+    if (nn !== me && db.members.some(x => x.name === nn)) return toast('هالاسم مأخوذ لعضو ثاني', true);
+    if (nn !== me && !(await confirmBox(`يتغيّر اسمك من «${esc(me)}» إلى «${esc(nn)}» في كل النظام (المهام، القرارات، المحاضر، المحادثات). نكمل؟`, 'غيّر الاسم'))) return;
+    $('#accSv').disabled = true;
+    await act(async () => {
+      await mutate('members', arr => { const x = arr.find(a => a.name === me); if (x) { x.role = role; x.photo = ACC.photo; } }, 'حدّث ملفه الشخصي');
+      if (nn !== me) await renameMember(me, nn);
+    }, nn !== me ? 'انحفظ ملفك واسمك الجديد' : 'انحفظ ملفك');
     ACC = null; render();
   };
-  $$('[data-pref]').forEach(i => i.onchange = () => { localStorage.setItem('ez_pref_' + i.dataset.pref, i.checked ? '1' : '0'); if (i.checked && i.dataset.pref === 'chatSound' && window.chatBeep) chatBeep(); });
+  $$('[data-pref]').forEach(i => i.onchange = async () => { localStorage.setItem('ez_pref_' + i.dataset.pref, i.checked ? '1' : '0'); if (i.checked && i.dataset.pref === 'chatSound') ding('done'); if (i.checked && i.dataset.pref === 'sysNotify' && canSys() && Notification.permission !== 'granted') { await askNotify(); render(); } });
+  const nOn = $('#ntOn'); if (nOn) nOn.onclick = async () => { await askNotify(); render(); };
+  $('#ntTest').onclick = () => { audioCtx(); toast('بعد 4 ثواني يطلع تنبيه تجربة. تقدر تصغّر الصفحة عشان تشوف إشعار المتصفح.'); setTimeout(() => notify({ title: '🔔 تنبيه تجربة', body: 'كذا بيوصلك أي جديد في النظام.', icon: '🔔', sound: 'done', tag: 'test', target: { route: 'account' } }), 4000); };
   $('#accOut').onclick = async () => { if (await confirmBox('تطلع من النظام على هالجهاز؟', 'خروج')) logout(); };
   const sw = $('#accSw'); if (sw) sw.onclick = () => { localStorage.removeItem('ez_demo_me'); me = ''; render(); };
   const pw = $('#accPw'); if (pw) pw.onclick = async () => {
@@ -415,6 +463,16 @@ pAccount.bind = () => {
   };
 };
 function myAccount() { go('account'); }
+/* تغيير اسم عضو في كل البيانات: أي قيمة تساوي الاسم القديم، وأي ذكر «@الاسم» */
+async function renameMember(oldN, newN) {
+  const walk = o => { for (const k in o) { const v = o[k]; if (typeof v === 'string') { if (v === oldN) o[k] = newN; else if (v.includes('@' + oldN)) o[k] = v.split('@' + oldN).join('@' + newN); } else if (v && typeof v === 'object') walk(v); } };
+  const msg = `غيّر اسمه من ${oldN} إلى ${newN}`;
+  for (const f of FILES) await mutate(f, walk, msg);
+  for (const id of Object.keys(db.chat || {})) await mutatePath(chPath(id), [], walk, msg);
+  ['ez_read_', 'ez_seen_'].forEach(k => { const v = localStorage.getItem(k + oldN); if (v !== null) { localStorage.setItem(k + newN, v); localStorage.setItem(k + oldN, ''); } });
+  if (me === oldN) { me = newN; if (DEMO) localStorage.setItem('ez_demo_me', newN); else saveSession({ ...SES, me: newN }, !!localStorage.getItem('ez_s')); }
+  if (typeof CH !== 'undefined') CH.msgs = {};
+}
 function pickMe() {
   app(`<div class="login"><div class="box" style="width:min(620px,100%)">${LOGO}<div class="card"><h2>مين أنت؟ (وضع التجربة)</h2>
     <div class="people" style="grid-template-columns:1fr 1fr;gap:10px">${db.members.map(m => `<div class="mem" data-me="${esc(m.name)}" style="cursor:pointer;display:flex;gap:10px;align-items:center;text-align:right">${av(m.name, 40)}<div><b>${esc(m.name)}</b><small style="min-height:0">${esc(m.role)} · ${esc(ACCESS[m.access] || 'مشاهد')}</small></div></div>`).join('')}</div></div></div></div>`);
