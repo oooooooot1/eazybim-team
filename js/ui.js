@@ -34,13 +34,14 @@ function tState(t) {
   return d < 0 ? 'late' : d === 0 ? 'today' : d <= 2 ? 'soon' : 'ok';
 }
 const ST_CLASS = { 'مقترحة': 'violet', 'لم تبدأ': 'grey', 'قيد التنفيذ': '', 'قيد المراجعة': 'amber', 'بانتظار رد': 'orange', 'مؤجلة': 'teal', 'مكتملة': 'green', 'ملغاة': 'grey' };
-const stPill = s => `<span class="pill ${ST_CLASS[s] ?? 'grey'}">${esc(s)}</span>`;
-function priFlag(n) { if (!n) return '<span class="muted">—</span>'; const p = priOf(n); return `<span class="flag" style="color:${p.color};background:${p.color}14">${ic('flag', 'sm')}${esc(p.name)}</span>`; }
+const ST_ICON = { 'مقترحة': 'bulb', 'لم تبدأ': 'pause', 'قيد التنفيذ': 'spin', 'قيد المراجعة': 'search', 'بانتظار رد': 'clock', 'مؤجلة': 'history', 'مكتملة': 'check', 'ملغاة': 'x' };
+const stPill = s => `<span class="pill stp ${ST_CLASS[s] ?? 'grey'}">${esc(s)}${ic(ST_ICON[s] || 'pause', 'sm')}</span>`;
+function priFlag(n) { if (!n) return '<span class="muted">—</span>'; const p = priOf(n), r = priRank(n); return `<span class="flag" style="color:${p.color};background:${p.color}12;border-color:${p.color}33">${esc(p.name)}${ic(r >= 3 ? 'cu1' : 'cu2', 'sm')}</span>`; }
 function dueCell(t) {
   if (!t.due) return `<span class="muted">—</span>`; const s = tState(t);
   const c = s === 'late' ? 'var(--red)' : s === 'today' ? 'var(--orange)' : s === 'soon' ? 'var(--amber)' : 'var(--ink2)';
   const extra = s === 'late' ? ` <small>(متأخرة ${-dayDiff(t.due, today())} يوم)</small>` : '';
-  return `<span style="color:${c};font-weight:700;white-space:nowrap">${esc(dShort(t.due))}${extra}</span>`;
+  return `<span class="due" style="color:${c}">${esc(dShort(t.due))}${extra}${ic('cal', 'sm')}</span>`;
 }
 const ownerCell = n => n ? `<span class="own">${av(n)}${esc(n)}</span>` : `<span class="muted" style="white-space:nowrap">بدون مسؤول</span>`;
 const lateTasks = () => (db.tasks || []).filter(t => isOpen(t) && tState(t) === 'late');
@@ -83,6 +84,7 @@ function shell(body) {
       <button class="iconbtn burger" id="burger" title="القائمة">${ic('menu')}</button>
       <button class="iconbtn burger" data-chat title="المحادثات">${ic('msg')}${chatUnread() ? `<span class="dot">${chatUnread()}</span>` : ''}</button>
       ${canEdit() ? `<div class="search">${ic('search')}<input id="gs" type="search" placeholder="ابحث في المهام والأوامر والمحاضر والملفات…" autocomplete="off"></div>` : ''}
+      ${canEdit() ? `<button class="btn soft daybtn" id="addDay">${ic('edit', 'sm')} سجّل إنجاز اليوم</button>` : ''}
       <span class="sp"></span>
       <span class="date">${ic('cal', 'sm')}${esc(longDay(today()))}</span>
       <button class="iconbtn" id="bell" title="التنبيهات">${ic('bell')}${nn ? `<span class="dot">${nn > 99 ? '99+' : nn}</span>` : ''}</button>
@@ -129,6 +131,7 @@ function bindShell() {
   $('#burger').onclick = () => { $('#side').classList.toggle('open'); };
   $$('#side .nav a').forEach(a => a.addEventListener('click', () => $('#side').classList.remove('open')));
   $('#bell').onclick = e => bellPop(e.currentTarget);
+  const ad = $('#addDay'); if (ad) ad.onclick = () => dailyModal();
   const gs = $('#gs'); if (gs) { gs.oninput = () => searchPop(gs); gs.onfocus = () => gs.value && searchPop(gs); }
 }
 function bindCommon(root) {

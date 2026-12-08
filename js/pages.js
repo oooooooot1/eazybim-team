@@ -19,22 +19,34 @@ function launchCard() {
   return `<div class="card launch"><div class="ch">${ic('launch', 'ic')} العد التنازلي لإطلاق المنصة</div>
     ${cdHTML()}<div class="when">${ic('cal', 'sm')} موعد الإطلاق: ${esc(longDay(ld))}</div></div>`;
 }
-function gantt() {
+function ganttWin() {
   const P = S().phases || [], ld = S().launchDate || '2026-12-20';
-  if (!P.length) return `<div class="empty">ما فيه مراحل. ${isSuper() ? '<a data-go="settings?tab=phases">أضفها من الإعدادات</a>' : ''}</div>`;
-  let a = P.reduce((m, p) => p.start < m ? p.start : m, P[0].start), b = P.reduce((m, p) => p.end > m ? p.end : m, ld);
-  if (dayDiff(b, a) > 40) a = addDays(b, -40);
-  const n = dayDiff(b, a) + 1, pos = d => Math.max(0, Math.min(100, dayDiff(d, a) / n * 100)), w = 100 / n;
-  const days = [...Array(n)].map((_, i) => { const d = addDays(a, i); return `<span class="${d === today() ? 'today' : d === ld ? 'ld' : ''}" title="${esc(longDay(d))}">${+d.slice(8)}</span>`; }).join('');
-  const rows = P.map(p => { const pr = phaseProgress(p), s = pos(p.start), e = Math.min(100, pos(p.end) + w);
-    return `<div class="row"><div class="gb" style="inset-inline-start:${s}%;width:${Math.max(e - s, w)}%;background:${esc(p.color || '#1565D8')}" title="${esc(p.name)} · ${esc(dShort(p.start))} ← ${esc(dShort(p.end))} · ${pr.pct}%${pr.byTime ? ' (حسب الوقت)' : ` (${pr.done}/${pr.n})`}"><em style="inset-inline-start:0;inset-inline-end:${100 - pr.pct}%"></em><span>${pr.pct}%</span></div></div>`; }).join('');
-  const tl = today() >= a && today() <= b ? `<div class="vl t" style="inset-inline-start:${pos(today()) + w / 2}%"></div>` : '';
-  return `<div class="gantt"><div class="gg"><div class="gl"><div style="height:42px"></div>${P.map(p => `<div><i style="background:${esc(p.color)}"></i>${esc(p.name)}</div>`).join('')}<div style="height:30px"></div></div>
-    <div class="gr"><div class="days" style="grid-template-columns:repeat(${n},1fr)">${days}</div>${rows}<div class="row" style="height:30px"></div>${tl}
-    <div class="vl l" style="inset-inline-start:${pos(ld) + w / 2}%"></div><div class="lt" style="inset-inline-start:${pos(ld) + w / 2}%;${pos(ld) > 80 ? 'transform:translateX(100%)' : pos(ld) < 10 ? 'transform:none' : ''}">🚀 الإطلاق ${esc(dShort(ld))}</div></div></div></div>
-    <div class="legend" style="margin-top:8px"><span>${AR_MON[+a.slice(5, 7) - 1]} ${a.slice(0, 4)}</span><span>· الشريط الفاتح = المنجز من المرحلة</span><span style="color:var(--blue)">▮ اليوم</span><span style="color:var(--red)">▮ يوم الإطلاق</span></div>`;
+  let a = today() <= ld && dayDiff(ld, today()) <= 30 ? today() : P.reduce((m, p) => p.start < m ? p.start : m, (P[0] || {}).start || today());
+  let b = ld >= a ? ld : P.reduce((m, p) => p.end > m ? p.end : m, a);
+  if (dayDiff(b, a) < 12) b = addDays(a, 12); if (dayDiff(b, a) > 30) b = addDays(a, 30);
+  return { a: addDays(a, GOFF * 7), b: addDays(b, GOFF * 7), ld, P };
 }
-const taskTable = (list, empty = 'ما فيه مهام هنا') => list.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th></th><th>المهمة</th><th>المسؤول</th><th>الأولوية</th><th>الموعد النهائي</th><th>الحالة</th></tr></thead><tbody>${list.map(taskRow).join('')}</tbody></table></div>` : `<div class="empty">${empty}</div>`;
+function ganttNav() {
+  const { a } = ganttWin();
+  return `<div class="gnav"><button data-gm="-1" title="قبل">${ic('chr', 'sm')}</button><span>${ic('cal', 'sm')} ${AR_MON[+a.slice(5, 7) - 1]} ${a.slice(0, 4)}</span><button data-gm="1" title="بعد">${ic('chl', 'sm')}</button>${GOFF ? `<button data-gm="0" class="tdy">اليوم</button>` : ''}</div>`;
+}
+function gantt() {
+  const { a, b, ld, P } = ganttWin();
+  if (!P.length) return `<div class="empty">ما فيه مراحل. ${isSuper() ? '<a data-go="settings?tab=phases">أضفها من الإعدادات</a>' : ''}</div>`;
+  const n = dayDiff(b, a) + 1, pos = d => dayDiff(d, a) / n * 100, w = 100 / n;
+  const days = [...Array(n)].map((_, i) => { const d = addDays(a, i); return `<span class="${d === today() ? 'today' : d === ld ? 'ld' : ''}" title="${esc(longDay(d))}">${+d.slice(8)}</span>`; }).join('');
+  const rows = P.map(p => {
+    const pr = phaseProgress(p); if (p.end < a || p.start > b) return '<div class="row"></div>';
+    const s = Math.max(0, pos(p.start)), e = Math.min(100, pos(p.end) + w), c = esc(p.color || '#1565D8');
+    return `<div class="row"><div class="gb" style="inset-inline-start:${s}%;width:${Math.max(e - s, w)}%;--c:${c}" title="${esc(p.name)} · ${esc(dShort(p.start))} ← ${esc(dShort(p.end))} · ${pr.pct}%${pr.byTime ? ' (حسب الوقت)' : ` (${pr.done}/${pr.n})`}"><em style="width:${pr.pct}%"></em><span>${esc(p.name)}</span><b>${pr.pct >= 100 ? ic('check', 'sm') : pr.pct + '%'}</b></div></div>`;
+  }).join('');
+  const inWin = d => d >= a && d <= b;
+  return `<div class="gantt2"><div class="gl">${P.map(p => `<div><i style="background:${esc(p.color)}"></i>${esc(p.name)}</div>`).join('')}<div class="gl-end"></div></div>
+    <div class="gr"><div class="days" style="grid-template-columns:repeat(${n},1fr)">${days}</div>${rows}<div class="row lrow"></div>
+    ${inWin(today()) ? `<div class="vl t" style="inset-inline-start:${pos(today()) + w / 2}%"></div>` : ''}
+    ${inWin(ld) ? `<div class="vl l" style="inset-inline-start:${pos(ld) + w / 2}%"></div><div class="lt" style="inset-inline-start:${pos(ld) + w / 2}%;transform:translateX(${pos(ld) > 88 ? 'calc(100% - 8px)' : pos(ld) < 8 ? '8px' : '50%'})">${ic('launch', 'sm')}<b>الإطلاق</b><small>${esc(dShort(ld))}</small></div>` : ''}</div></div>`;
+}
+const taskTable = (list, empty = 'ما فيه مهام هنا') => list.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th></th><th>المهمة</th><th>المسؤول</th><th>الأولوية</th><th>${ic('cal', 'sm')} الموعد النهائي</th><th>الحالة</th></tr></thead><tbody>${list.map(taskRow).join('')}</tbody></table></div>` : `<div class="empty">${empty}</div>`;
 function taskRow(t) {
   const done = t.status === 'مكتملة';
   return `<tr class="rw ${isClosed(t) ? 'done' : ''}" data-task="${t.id}">
@@ -47,36 +59,54 @@ const otPill = t => `<span class="pill ${OT_CLASS[t] ?? 'grey'}">${esc(t)}</span
 const roleOf = n => { const m = (db.members || []).find(x => x.name === n); return m ? m.role : ''; };
 const ordersSorted = () => (db.decisions || []).slice().sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')));
 function feedItem(d) {
-  return `<div class="fi" data-ord="${d.id}">${av(d.who)}<div class="b"><div class="h"><span class="nm">${esc(d.who)}</span>${roleOf(d.who) ? `<span class="rl">(${esc(roleOf(d.who))})</span>` : ''}${otPill(d.type)}<span class="tm">${esc(nice(d.date))}${d.createdAt ? ' · ' + esc(stamp(d.createdAt).split('·')[1] || '') : ''}</span></div>
+  return `<div class="fi" data-ord="${d.id}">${av(d.who)}<div class="b"><div class="h"><span class="nm">${esc(d.who)}</span>${roleOf(d.who) ? `<span class="rl">(${esc(roleOf(d.who))})</span>` : ''}${otPill(d.type)}<span class="tm">${d.createdAt ? `<b>${esc((stamp(d.createdAt).split('·')[1] || '').trim())}</b>` : ''}${esc(dShort(d.date))}</span></div>
     <div class="t">${esc(d.text)}</div>${d.assignee ? `<div class="muted" style="font-size:12px">← ${esc(d.assignee)}</div>` : ''}</div></div>`;
 }
 
-/* ---------- لوحة التحكم ---------- */
+/* ---------- لوحة التحكم (على تصميم صورته) ---------- */
+/* رمضان والعيد: التقويم الهجري (أم القرى) من المتصفح نفسه */
+function hijriNext(test) {
+  try {
+    const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { month: 'numeric', day: 'numeric' });
+    for (let i = 0; i < 400; i++) { const d = addDays(today(), i), p = Object.fromEntries(f.formatToParts(new Date(d + 'T12:00')).map(x => [x.type, x.value])); if (test(+p.month, +p.day)) return { d, n: i }; }
+  } catch { } return null;
+}
+function feastCard() {
+  const ram = hijriNext((m, d) => m === 9 && d === 1), inRam = hijriNext((m) => m === 9), eid = hijriNext((m, d) => (m === 10 && d === 1) || (m === 12 && d === 10));
+  const col = (t, x, ico) => `<div class="fz"><b>${t}</b><small>${ico}</small><div class="fzb">${x ? (x.n ? `<i>${x.n}</i><span>يوم</span>` : '<i style="font-size:18px">اليوم</i>') : '<i>—</i>'}</div><em>${x ? esc(dShort(x.d)) : ''}</em></div>`;
+  return `<div class="card feast">${col('رمضان', inRam && inRam.n === 0 ? { n: 0, d: today() } : ram, 'بعد')}<span class="sepv"></span>${col('العيد', eid, ic('moon', 'sm'))}</div>`;
+}
+let GOFF = 0;
 function pHome() {
   const T = (db.tasks || []).filter(t => t.status !== 'ملغاة' && t.status !== 'مقترحة');
   const done = T.filter(t => t.status === 'مكتملة').length, prog = T.filter(t => ['قيد التنفيذ', 'قيد المراجعة', 'بانتظار رد'].includes(t.status)).length, late = lateTasks().length;
   const pct = overallProgress(), act = db.members.filter(m => activeToday(m.name)).length;
   const tab = q.ht || 'cur', L = homeTabs(), list = L[tab].list;
-  const st = (cls, icon, label, n, extra = '') => `<div class="st ${cls}" ${extra}><div class="tx"><div class="l">${label}</div><div class="n">${n}</div></div><div class="k">${icon}</div></div>`;
-  const BIG = { layers: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 16.5 9.5 5 9.5-5" opacity=".55"/></svg>', check: '<svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" stroke-width="2.6"/></svg>', ring: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" opacity=".22" stroke-width="3"/><path d="M12 4a8 8 0 1 1-7.4 5" stroke-width="3"/></svg>', bang: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5.5v9" stroke-width="3"/><circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/></svg>' };
-  return `<div class="dash">
-    <div class="c4 dl">${launchCard()}</div>
-    <div class="card c8 dr"><div class="ch">${ic('team', 'ic')} فريق العمل<span class="muted" style="font-size:12.5px;font-weight:700;margin-inline-start:8px">${act} نشط اليوم</span><span class="sp"></span>${canEdit() ? `<button class="btn soft sm" id="addD">${ic('edit', 'sm')} سجّل إنجاز اليوم</button>` : ''}</div>
-      <div class="team-strip">${db.members.map(m => `<div class="mem" ${canEdit() ? `data-go="tasks?tab=all&owner=${encodeURIComponent(m.name)}" style="cursor:pointer"` : ''} title="${activeToday(m.name) ? 'نشط اليوم' : 'ما له نشاط اليوم'}"><span class="on ${activeToday(m.name) ? 'yes' : ''}"></span>${av(m.name)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></div>`).join('')}</div></div>
-    <div class="card c4 dl pgc"><div class="h">${ic('reports', 'ic')} تقدّم المشروع العام</div><div class="prog"><div class="bar"><i style="width:${pct}%"></i></div><span class="pc">%${pct}</span></div></div>
-    <div class="card c8 dr kpis">
+  const st = (cls, icon, label, n, extra = '') => `<div class="card st ${cls}" ${extra}><div class="tx"><div class="l">${label}</div><div class="n">${n}</div></div><div class="k">${icon}</div></div>`;
+  const BIG = { layers: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 16.5 9.5 5 9.5-5" opacity=".55"/></svg>', check: '<svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" stroke-width="2.6"/></svg>', clock: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>', bang: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5" stroke-width="2.6"/><circle cx="12" cy="16.4" r="1.1" fill="currentColor" stroke="none"/></svg>' };
+  const TI = { cur: 'team', pri: 'flag', back: 'layers', ph: 'list' };
+  return `<div class="dash2">
+    <div class="a-launch">${launchCard()}</div>
+    <div class="a-feast">${feastCard()}</div>
+    <div class="a-kpi">
       ${st('blue', BIG.layers, 'إجمالي المهام', T.length)}
       ${st('green', BIG.check, 'مكتملة', done)}
-      ${st('teal', BIG.ring, 'قيد التنفيذ', prog)}
-      ${st('red', BIG.bang, 'المهام المتأخرة', late, canEdit() ? 'data-go="tasks?tab=late" style="cursor:pointer"' : '')}
+      ${st('teal', BIG.clock, 'قيد التنفيذ', prog)}
+      ${st('red', BIG.bang, 'المتأخرة', late, canEdit() ? 'data-go="tasks?tab=late" style="cursor:pointer"' : '')}
     </div>
-    <div class="card c8"><div class="ch">${ic('tasks', 'ic')} المهام والأولويات<span class="sp"></span>${canEdit() ? `<button class="btn sm" id="addT">${ic('plus', 'sm')} إضافة مهمة</button><a class="btn ghost sm" data-go="tasks?tab=${L[tab].go}">عرض الكل (${list.length})</a>` : ''}</div>
-      <div class="tabs" id="htabs">${Object.entries(L).map(([k, v]) => `<button data-ht="${k}" class="${tab === k ? 'on' : ''}">${v.l}<span class="c">${v.list.length}</span></button>`).join('')}</div>
-      ${tab === 'ph' ? phaseList() : taskTable(sortTasks(list).slice(0, 8), L[tab].empty)}</div>
-    <div class="card c4"><div class="ch">${ic('orders', 'ic')} سجل الأوامر والقرارات<span class="sp"></span>${dueReviews().length ? `<span class="pill amber">${dueReviews().length} تحتاج مراجعة</span>` : ''}</div>
-      <div class="feed">${ordersSorted().slice(0, 6).map(feedItem).join('') || '<div class="empty">ما فيه أوامر مسجّلة</div>'}</div>
-      ${canEdit() ? `<a class="btn soft sm" style="width:100%;justify-content:center;margin-top:10px" data-go="orders">عرض السجل الكامل</a>` : ''}</div>
-    <div class="card c12"><div class="ch">${ic('cal', 'ic')} الخطة الزمنية للمشروع<span class="sp"></span>${canEdit() ? `<a class="btn ghost sm" data-go="launch">خطة الإطلاق</a>` : ''}</div>${gantt()}</div>
+    <div class="card a-prog">
+      <div class="ph2"><div class="h">${ic('reports', 'ic')} تقدّم المشروع العام</div><span class="pc">%${pct}</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="tm-h">${ic('team', 'sm')} فريق العمل <span>· ${act} نشط اليوم</span></div>
+      <div class="tstrip">${db.members.map(m => `<div class="mm" ${canEdit() ? `data-go="tasks?tab=all&owner=${encodeURIComponent(m.name)}"` : ''} title="${esc(m.name)} · ${activeToday(m.name) ? 'نشط اليوم' : 'ما له نشاط اليوم'}"><span class="on ${activeToday(m.name) ? 'yes' : ''}"></span>${av(m.name, 40)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></div>`).join('')}</div>
+    </div>
+    <div class="card a-tasks"><div class="tabs2" id="htabs">${Object.entries(L).map(([k, v]) => `<button data-ht="${k}" class="${tab === k ? 'on' : ''}">${ic(TI[k], 'sm')}${v.l}<span class="c">${v.list.length}</span></button>`).join('')}<span class="sp"></span>${canEdit() ? `<button class="btn" id="addT">${ic('plus', 'sm')} إضافة مهمة</button>` : ''}</div>
+      ${tab === 'ph' ? phaseList() : taskTable(sortTasks(list).slice(0, 8), L[tab].empty)}
+      ${canEdit() && tab !== 'ph' && list.length > 8 ? `<a class="more" data-go="tasks?tab=${L[tab].go}">عرض الكل (${list.length}) ${ic('chl', 'sm')}</a>` : ''}</div>
+    <div class="card a-orders"><div class="ch">${ic('orders', 'ic')} سجل الأوامر والقرارات <span class="muted" style="font-weight:700;font-size:13px">(Order Log)</span><span class="sp"></span>${dueReviews().length ? `<span class="pill amber">${dueReviews().length} تحتاج مراجعة</span>` : ''}</div>
+      <div class="feed">${ordersSorted().slice(0, 10).map(feedItem).join('') || '<div class="empty">ما فيه أوامر مسجّلة</div>'}</div>
+      ${canEdit() ? `<a class="btn ghost fullb" data-go="orders">${ic('list', 'sm')} عرض السجل الكامل</a>` : ''}</div>
+    <div class="card a-gantt"><div class="ch">${ic('cal', 'ic')} الخطة الزمنية للمشروع<span class="sp"></span>${ganttNav()}</div>${gantt()}</div>
   </div>`;
 }
 function homeTabs() {
@@ -96,7 +126,7 @@ pHome.bind = () => {
   cdStart();
   $$('[data-ht]').forEach(b => b.onclick = () => setQ({ ht: b.dataset.ht }));
   const a = $('#addT'); if (a) a.onclick = () => taskModal();
-  const d = $('#addD'); if (d) d.onclick = () => dailyModal();
+  $$('[data-gm]').forEach(b => b.onclick = () => { GOFF = +b.dataset.gm ? GOFF + +b.dataset.gm : 0; render.keep = true; render(); });
 };
 
 /* ---------- المهام ---------- */
@@ -387,13 +417,13 @@ function pLaunch() {
   <div class="dash"><div class="c5">${launchCard()}</div>
     <div class="card c7"><div class="ch">${ic('layers', 'ic')} تقدّم المراحل</div>${phaseList()}
       ${blockers.length ? `<div class="lockbar" style="margin:12px 0 0">${ic('alert')} ${blockers.length} مهمة لازم تخلص قبل الإطلاق وهي مفتوحة. <a data-go="tasks?tab=cur&bl=1">شوفها</a></div>` : ''}</div>
-    <div class="card c12"><div class="ch">${ic('cal', 'ic')} الجدول الزمني</div>${gantt()}</div>
+    <div class="card c12"><div class="ch">${ic('cal', 'ic')} الجدول الزمني<span class="sp"></span>${ganttNav()}</div>${gantt()}</div>
     ${grp.map(([p, L]) => `<div class="card c6"><div class="ch"><i style="width:12px;height:12px;border-radius:50%;background:${esc(p.color)}"></i>${esc(p.name)}<span class="sp"></span>${p.start ? `<span class="muted" style="font-size:12.5px">${esc(dShort(p.start))} ← ${esc(dShort(p.end))}</span>` : ''}</div>
       ${L.length ? `<table class="tbl"><tbody>${L.map(i => `<tr class="rw" data-li="${i.id}"><td><div class="tt" style="font-weight:700">${esc(i.item)}</div>${i.note ? `<div class="muted" style="font-size:12px">${esc(i.note)}</div>` : ''}</td><td>${ownerCell(i.owner)}</td><td>${i.due ? esc(dShort(i.due)) : '<span class="muted">—</span>'}</td><td>${stPill(i.status === 'تم' ? 'مكتملة' : i.status)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">ما فيه بنود</div>'}
       ${(db.tasks || []).filter(t => t.phase === p.id && p.id).length ? `<div class="muted" style="font-size:12.5px;margin-top:8px">+ ${(db.tasks || []).filter(t => t.phase === p.id).length} مهمة مربوطة بالمرحلة · <a data-go="tasks?tab=all&phase=${p.id}">افتحها</a></div>` : ''}</div>`).join('')}
   </div>`;
 }
-pLaunch.bind = () => { cdStart(); $('#addL').onclick = () => launchModal(); $$('[data-li]').forEach(r => r.onclick = () => launchModal(r.dataset.li)); };
+pLaunch.bind = () => { cdStart(); $$('[data-gm]').forEach(b => b.onclick = () => { GOFF = +b.dataset.gm ? GOFF + +b.dataset.gm : 0; render.keep = true; render(); }); $('#addL').onclick = () => launchModal(); $$('[data-li]').forEach(r => r.onclick = () => launchModal(r.dataset.li)); };
 function launchModal(id) {
   const x = id ? db.launch.find(a => a.id === id) : null;
   const F = [[{ k: 'item', l: 'البند', req: 1 }], [{ k: 'phase', l: 'المرحلة', t: 'sel', o: (S().phases || []).map(p => [p.id, p.name]), add: 'phases' }, { k: 'owner', l: 'المسؤول', t: 'sel', o: names() }],
