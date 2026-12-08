@@ -113,6 +113,8 @@ const PAGES = () => ({ home: pHome, tasks: pTasks, orders: pOrders, reports: pRe
 function render() {
   if (!db.members) return;
   if (!me || !db.members.some(m => m.name === me)) { if (DEMO) return pickMe(); return app(`<div class="login"><div class="card box">اسمك «${esc(me)}» مو موجود في الفريق. كلّم المدير. <button class="btn sm" onclick="logout()">خروج</button></div></div>`); }
+  // الحساب انوقف أو تبدّل اسم مستخدمه من جهاز ثاني: هالجهاز يطلع على طول
+  if (!DEMO && SES && (meM().username || '') !== SES.u) { localStorage.removeItem('ez_s'); sessionStorage.removeItem('ez_s'); GH.token = ''; return loginView('حسابك انوقف أو تغيّر دخوله. ادخل من جديد، أو كلّم المدير.'); }
   const y = window.scrollY; closePop(); if (route !== 'settings') { SD = null; pSettings.saved = ''; }
   app(shell(PAGES()[route]()));
   bindShell(); (PAGES()[route].bind || (() => { }))();

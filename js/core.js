@@ -133,7 +133,8 @@ async function loadAll() {
 }
 async function mutate(name, fn, msg) { return mutatePath(`data/${name}.json`, OBJ.has(name) ? {} : [], fn, msg, d => db[name] = d); }
 async function mutatePath(path, def, fn, msg, done) {
-  for (let a = 0; a < 4; a++) {
+  for (let a = 0; a < 8; a++) {
+    if (a) await new Promise(r => setTimeout(r, 150 * a + Math.random() * 400)); // انتظار عشوائي يفك التزاحم لما أكثر من واحد يحفظ بنفس اللحظة
     const { text, sha } = await store.get(path);
     const data = text ? JSON.parse(text) : JSON.parse(JSON.stringify(def));
     const out = fn(data);
