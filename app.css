@@ -380,3 +380,29 @@ label.l{display:block;font-size:13px;font-weight:700;color:var(--ink2);margin-bo
 .lb{position:fixed;inset:0;background:rgba(6,16,32,.9);z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
 .lb img{max-width:100%;max-height:calc(100vh - 110px);border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .lbb{display:flex;gap:10px}
+
+/* ===== لوحة التحكم: صف الأرقام ===== */
+.kstats{display:grid;grid-template-columns:1.7fr repeat(4,1fr);gap:14px}
+.kstats .card{padding:14px 18px;min-height:88px}
+.pgc .h{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--navy);margin-bottom:12px}
+.pgc .h svg{color:var(--blue)}
+.pgc .prog .pc{font-size:17px;min-width:auto;color:var(--ink2)}
+.pgc .prog .bar{height:12px}
+.st{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.st .l{font-weight:700;color:var(--ink2);font-size:14px;white-space:nowrap}
+.st>div:first-child{min-width:0}
+.st .n{font-size:26px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--navy)}
+.st .k{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none}
+.st.blue{background:linear-gradient(180deg,#F3F8FF,#fff);border-color:#D6E6FB}.st.blue .k{background:var(--sky);color:var(--blue)}
+.st.green{background:linear-gradient(180deg,#F1FBF5,#fff);border-color:#CFEEDC}.st.green .k{background:var(--greenbg);color:var(--green)}.st.green .n{color:var(--green)}
+.st.teal .k{background:var(--sky);color:var(--blue)}
+.st.red{background:linear-gradient(180deg,#FFF5F5,#fff);border-color:#F6D2D2}.st.red .k{background:var(--redbg);color:var(--red)}.st.red .n{color:var(--red)}
+@media (max-width:1250px){.kstats{grid-template-columns:repeat(2,1fr)}.kstats .pgc{grid-column:1/-1}}
+/* ===== حسابي ===== */
+.acc{display:grid;grid-template-columns:1.4fr 1fr;gap:18px;align-items:start}
+.acc>.card:first-child{grid-row:span 2}
+.pf{display:flex;gap:18px;align-items:center;margin:4px 0 18px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.ro-v{min-height:42px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.prf{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.prf .muted{font-size:12.5px}
+@media (max-width:1000px){.acc{grid-template-columns:1fr}.acc>.card:first-child{grid-row:auto}}

@@ -13,11 +13,11 @@ const NAV = [
   ['settings', 'الإعدادات', 'settings', 's'],
 ];
 const LV = { viewer: 0, admin: 1, super: 2 }, NEED = { v: 0, a: 1, s: 2 };
-const allowed = r => { const n = NAV.find(x => x[0] === r); return n && LV[access()] >= NEED[n[3]]; };
+const allowed = r => { if (r === 'account') return true; const n = NAV.find(x => x[0] === r); return n && LV[access()] >= NEED[n[3]]; };
 let route = 'home', q = {};
 function parseRoute() {
   const h = location.hash.replace(/^#\/?/, ''); const [r, s] = h.split('?');
-  route = NAV.some(n => n[0] === r) ? r : 'home'; q = Object.fromEntries(new URLSearchParams(s || ''));
+  route = NAV.some(n => n[0] === r) || r === 'account' ? r : 'home'; q = Object.fromEntries(new URLSearchParams(s || ''));
   if (!allowed(route)) route = 'home';
 }
 function go(r, params) { const h = '#/' + r + (params && Object.keys(params).length ? '?' + new URLSearchParams(params) : ''); if (location.hash === h) { parseRoute(); render(); } else location.hash = h; }
@@ -87,14 +87,13 @@ function shell(body) {
       <span class="date">${ic('cal', 'sm')}${esc(longDay(today()))}</span>
       <button class="iconbtn" id="bell" title="التنبيهات">${ic('bell')}${nn ? `<span class="dot">${nn > 99 ? '99+' : nn}</span>` : ''}</button>
       ${isSuper() ? `<a class="iconbtn" href="#/settings" title="الإعدادات">${ic('settings')}</a>` : ''}
-      <button class="iconbtn" id="acct" title="حسابي">${ic('user')}</button>
     </div>
     <div class="page">${body}</div></main></div>`;
 }
 const ph = (icon, title, sub, actions = '') => `<div class="ph"><div class="ic">${ic(icon, 'lg')}</div><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><span class="sp"></span>${actions}</div>`;
 const app = html => { $('#app').innerHTML = html; };
 
-const PAGES = () => ({ home: pHome, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, files: pFiles, settings: pSettings });
+const PAGES = () => ({ home: pHome, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, files: pFiles, settings: pSettings, account: pAccount });
 function render() {
   if (!db.members) return;
   if (!me || !db.members.some(m => m.name === me)) { if (DEMO) return pickMe(); return app(`<div class="login"><div class="card box">اسمك «${esc(me)}» مو موجود في الفريق. كلّم المدير. <button class="btn sm" onclick="logout()">خروج</button></div></div>`); }
@@ -106,7 +105,7 @@ function render() {
 }
 function bindShell() {
   $$('[data-chat]').forEach(b => b.onclick = () => { $('#side').classList.remove('open'); openChat(); });
-  $('#who').onclick = $('#acct').onclick = e => acctMenu(e.currentTarget);
+  $('#who').onclick = e => acctMenu(e.currentTarget);
   $('#burger').onclick = () => { $('#side').classList.toggle('open'); };
   $$('#side .nav a').forEach(a => a.addEventListener('click', () => $('#side').classList.remove('open')));
   $('#bell').onclick = e => bellPop(e.currentTarget);
@@ -161,11 +160,9 @@ function confirmBox(text, yes = 'نعم') { return new Promise(res => { modal(`<
 /* ---------- قائمة الحساب ---------- */
 function acctMenu(anchor) {
   popOver(anchor, `<h4>${esc(me)} · ${esc(ACCESS[access()])}</h4>
-    <div class="pi" id="pm1">${ic('user')}<div><b>حسابي</b><div class="muted" style="font-size:12px">غيّر اسم المستخدم أو كلمة المرور</div></div></div>
-    ${canEdit() ? `<div class="pi" id="pm2">${ic('edit')}<div><b>سجّل إنجاز اليوم</b></div></div>` : ''}
+    <div class="pi" id="pm1">${ic('user')}<div><b>حسابي</b><div class="muted" style="font-size:12px">صورتك وبياناتك وكلمة المرور والتنبيهات</div></div></div>
     <div class="pi" id="pm3">${ic('logout')}<div><b>خروج من هالجهاز</b></div></div>`, p => {
-    $('#pm1', p).onclick = () => { closePop(); myAccount(); };
-    const d = $('#pm2', p); if (d) d.onclick = () => { closePop(); dailyModal(); };
+    $('#pm1', p).onclick = () => { closePop(); go('account'); };
     $('#pm3', p).onclick = async () => { closePop(); if (await confirmBox('تطلع من النظام على هالجهاز؟', 'خروج')) logout(); };
   });
 }
@@ -332,30 +329,74 @@ function renewToken() {
     };
   });
 }
-function myAccount() {
-  if (DEMO) return modal(`<h2>${ic('user')} حسابي (تجربة)</h2><p>في وضع التجربة تقدر تبدّل الشخص عشان تشوف صلاحياته.</p><div class="acts"><button class="btn" id="sw">بدّل الشخص</button><button class="btn ghost" id="cx">إغلاق</button></div>`, c => { $('#cx').onclick = c; $('#sw').onclick = () => { c(); localStorage.removeItem('ez_demo_me'); me = ''; render(); }; });
-  modal(`<h2>${av(me, 34)} حسابي · ${esc(me)}</h2>
-    <div class="field"><label class="l">كلمة المرور الحالية</label><input id="a0" type="password" autocomplete="current-password"></div>
-    <div class="g2"><div class="field"><label class="l">اسم المستخدم</label><input id="a1" value="${esc(SES.u)}" autocapitalize="none"></div>
-    <div class="field"><label class="l">كلمة مرور جديدة</label><input id="a2" type="password" autocomplete="new-password" placeholder="خلّها فاضية لو ما تبي تغيّرها"><div class="hint">8 أحرف أو أكثر، فيها أرقام وحروف.</div></div></div>
-    <div class="acts"><button class="btn" id="sv">حفظ</button><span class="sp"></span><button class="btn ghost" id="out">${ic('logout', 'sm')} خروج من هالجهاز</button><button class="btn ghost" id="cx">إغلاق</button></div>`, close => {
-    $('#cx').onclick = close; $('#out').onclick = logout;
-    $('#sv').onclick = async () => {
-      const cur = $('#a0').value, nu = normU($('#a1').value), np = $('#a2').value;
-      if (!nu) return toast('اكتب اسم المستخدم', true); if (np && !pwOk(np)) return toast('كلمة المرور: 8 أحرف أو أكثر، فيها أرقام وحروف', true);
-      $('#sv').disabled = true;
-      try {
-        const op = await uPath(SES.u), of = await authGet(op); if (!of) throw new Error('حسابك موقوف');
-        let p; try { p = await openUser(of.data, cur); } catch { throw new Error('كلمة المرور الحالية غلط'); }
-        const pw = np || cur, path = await uPath(nu);
-        if (nu !== SES.u && await authGet(path)) throw new Error('اسم المستخدم مأخوذ');
-        await authPut(path, await userBlob(pw, { ...p, u: nu }), nu === SES.u ? of.sha : undefined, 'تحديث حساب');
-        if (nu !== SES.u) { await authDel(op, of.sha, 'تغيير اسم مستخدم'); await mutate('members', arr => { const x = arr.find(a => a.name === me); if (x) x.username = nu; }, 'غيّر اسم المستخدم حقه'); }
-        saveSession({ ...SES, u: nu }, !!localStorage.getItem('ez_s')); close(); toast('انحفظ حسابك');
-      } catch (e) { $('#sv').disabled = false; toast(e.status ? errMsg(e) : e.message, true); }
-    };
-  });
+/* ---------- صفحة «حسابي» ---------- */
+const pref = (k, d = true) => { const v = localStorage.getItem('ez_pref_' + k); return v === null ? d : v === '1'; };
+let ACC = null;
+function pAccount() {
+  const m = meM(); if (!ACC || ACC.who !== me) ACC = { who: me, photo: m.photo || '', role: m.role || '' };
+  const big = ACC.photo ? `<span class="av" style="width:104px;height:104px;background-image:url('${esc(ACC.photo)}')"></span>` : `<span class="av" style="width:104px;height:104px;font-size:38px;background:${color(me)}">${esc(initial(me))}</span>`;
+  const tg = (k, l, h) => `<label class="prf"><div><b>${l}</b><div class="muted">${h}</div></div><span class="switch"><input type="checkbox" data-pref="${k}" ${pref(k) ? 'checked' : ''}><span></span></span></label>`;
+  return `${ph('user', 'حسابي', 'بياناتك الشخصية ودخولك وتفضيلاتك')}
+  <div class="acc">
+    <div class="card"><div class="ch">${ic('user', 'ic')} الملف الشخصي</div>
+      <div class="pf"><div id="accPv">${big}</div><div><b style="font-size:19px;color:var(--navy)">${esc(me)}</b><div class="muted">${esc(ACC.role)}${m.team ? ' · ' + esc(m.team) : ''}</div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><label class="btn ghost sm" style="cursor:pointer">${ic('upload', 'sm')} غيّر الصورة<input type="file" accept="image/*" id="accPh" hidden></label>${ACC.photo ? `<button class="btn ghost sm" id="accPx">شيل الصورة</button>` : ''}</div></div></div>
+      <div class="g2"><div class="field"><label class="l">الاسم</label><input value="${esc(me)}" readonly><div class="hint">الاسم مربوط بالمهام والقرارات والمحادثات. تغييره من السوبر أدمن.</div></div>
+        <div class="field"><label class="l">المسمّى الوظيفي</label><input id="accRole" value="${esc(ACC.role)}"></div></div>
+      <div class="g2"><div class="field"><label class="l">العضوية (الصلاحية)</label><div class="ro-v"><span class="pill ${access() === 'super' ? 'navy' : access() === 'admin' ? '' : 'grey'}">${esc(ACCESS[access()])}</span>${isSuper() ? ' <a data-go="team" style="font-size:12.5px">تتغيّر من «الفريق والصلاحيات»</a>' : ''}</div></div>
+        <div class="field"><label class="l">الفريق</label><div class="ro-v">${esc(m.team || '—')}</div></div></div>
+      <div class="acts" style="margin-top:6px"><button class="btn" id="accSv">${ic('check', 'sm')} حفظ الملف</button></div></div>
+
+    <div class="card"><div class="ch">${ic('lock', 'ic')} الدخول وكلمة المرور</div>
+      ${DEMO ? `<div class="empty">في وضع التجربة ما فيه حسابات.<div style="margin-top:10px"><button class="btn ghost sm" id="accSw">بدّل الشخص</button></div></div>` : `
+      <div class="field"><label class="l">اسم المستخدم</label><input id="a1" value="${esc(SES.u)}" autocapitalize="none" dir="ltr"></div>
+      <div class="field"><label class="l">كلمة المرور الحالية</label><input id="a0" type="password" autocomplete="current-password"><div class="hint">لازمة لأي تغيير هنا.</div></div>
+      <div class="g2"><div class="field"><label class="l">كلمة مرور جديدة</label><input id="a2" type="password" autocomplete="new-password" placeholder="فاضية = ما تتغيّر"></div>
+        <div class="field"><label class="l">أكّد كلمة المرور الجديدة</label><input id="a3" type="password" autocomplete="new-password"></div></div>
+      <div class="hint" style="margin-top:-4px">8 أحرف أو أكثر، فيها أرقام وحروف.</div>
+      <div class="acts" style="margin-top:12px"><button class="btn" id="accPw">${ic('check', 'sm')} حفظ الدخول</button></div>`}</div>
+
+    <div class="card"><div class="ch">${ic('bell', 'ic')} التنبيهات</div>
+      ${tg('chatToast', 'تنبيه الرسائل الجديدة', 'يطلع لك إشعار صغير لما توصلك رسالة والمحادثات مقفلة')}
+      ${tg('chatSound', 'صوت مع الرسالة الجديدة', 'نغمة قصيرة مع الرسالة')}
+      <div class="muted" style="font-size:12px;margin-top:8px">هالتفضيلات محفوظة على هالجهاز.</div></div>
+
+    <div class="card"><div class="ch">${ic('logout', 'ic')} هالجهاز</div>
+      <div class="muted" style="margin-bottom:12px">${DEMO ? 'وضع التجربة' : (localStorage.getItem('ez_s') ? 'هالجهاز متذكّر دخولك.' : 'دخولك ينتهي لما تقفل المتصفح.')}</div>
+      <button class="btn danger" id="accOut">${ic('logout', 'sm')} خروج من هالجهاز</button></div>
+  </div>`;
 }
+pAccount.bind = () => {
+  $('#accPh').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { ACC.photo = await resizePhoto(f); ACC.role = $('#accRole').value; render.keep = true; render(); toast('اضغط «حفظ الملف» عشان تنحفظ الصورة'); } catch { toast('ما قدرت أقرأ الصورة', true); } };
+  const px = $('#accPx'); if (px) px.onclick = () => { ACC.photo = ''; ACC.role = $('#accRole').value; render.keep = true; render(); };
+  $('#accSv').onclick = async () => {
+    const role = $('#accRole').value.trim(); if (!role) return toast('اكتب المسمّى', true);
+    await act(() => mutate('members', arr => { const x = arr.find(a => a.name === me); if (x) { x.role = role; x.photo = ACC.photo; } }, 'حدّث ملفه الشخصي'), 'انحفظ ملفك');
+    ACC = null; render();
+  };
+  $$('[data-pref]').forEach(i => i.onchange = () => { localStorage.setItem('ez_pref_' + i.dataset.pref, i.checked ? '1' : '0'); if (i.checked && i.dataset.pref === 'chatSound' && window.chatBeep) chatBeep(); });
+  $('#accOut').onclick = async () => { if (await confirmBox('تطلع من النظام على هالجهاز؟', 'خروج')) logout(); };
+  const sw = $('#accSw'); if (sw) sw.onclick = () => { localStorage.removeItem('ez_demo_me'); me = ''; render(); };
+  const pw = $('#accPw'); if (pw) pw.onclick = async () => {
+    const cur = $('#a0').value, nu = normU($('#a1').value), np = $('#a2').value;
+    if (!cur) return toast('اكتب كلمة المرور الحالية', true);
+    if (!nu) return toast('اكتب اسم المستخدم', true);
+    if (np && np !== $('#a3').value) return toast('تأكيد كلمة المرور ما يطابق', true);
+    if (np && !pwOk(np)) return toast('كلمة المرور: 8 أحرف أو أكثر، فيها أرقام وحروف', true);
+    if (nu === SES.u && !np) return toast('ما فيه شي تغيّر', true);
+    pw.disabled = true;
+    try {
+      const op = await uPath(SES.u), of = await authGet(op); if (!of) throw new Error('حسابك موقوف');
+      let p; try { p = await openUser(of.data, cur); } catch { throw new Error('كلمة المرور الحالية غلط'); }
+      const pwd = np || cur, path = await uPath(nu);
+      if (nu !== SES.u && await authGet(path)) throw new Error('اسم المستخدم مأخوذ');
+      await authPut(path, await userBlob(pwd, { ...p, u: nu }), nu === SES.u ? of.sha : undefined, 'تحديث حساب');
+      if (nu !== SES.u) { await authDel(op, of.sha, 'تغيير اسم مستخدم'); await mutate('members', arr => { const x = arr.find(a => a.name === me); if (x) x.username = nu; }, 'غيّر اسم المستخدم حقه'); }
+      saveSession({ ...SES, u: nu }, !!localStorage.getItem('ez_s')); toast('انحفظ دخولك'); render();
+    } catch (e) { pw.disabled = false; toast(e.status ? errMsg(e) : e.message, true); }
+  };
+};
+function myAccount() { go('account'); }
 function pickMe() {
   app(`<div class="login"><div class="box" style="width:min(620px,100%)">${LOGO}<div class="card"><h2>مين أنت؟ (وضع التجربة)</h2>
     <div class="people" style="grid-template-columns:1fr 1fr;gap:10px">${db.members.map(m => `<div class="mem" data-me="${esc(m.name)}" style="cursor:pointer;display:flex;gap:10px;align-items:center;text-align:right">${av(m.name, 40)}<div><b>${esc(m.name)}</b><small style="min-height:0">${esc(m.role)} · ${esc(ACCESS[m.access] || 'مشاهد')}</small></div></div>`).join('')}</div></div></div></div>`);

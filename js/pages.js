@@ -16,9 +16,8 @@ function cdStart() {
 }
 function launchCard() {
   const ld = S().launchDate || '2026-12-20', cur = (S().phases || []).filter(p => p.start <= today() && p.end >= today());
-  return `<div class="card launch"><div class="ch">${ic('launch', 'ic')} العد التنازلي لإطلاق المنصة<span class="sp"></span>${S().launchConfirmed ? '<span class="pill green">التاريخ مؤكد</span>' : '<span class="pill amber">التاريخ غير مؤكد</span>'}</div>
-    ${cdHTML()}<div class="when">${ic('cal', 'sm')} موعد الإطلاق: ${esc(longDay(ld))}</div>
-    ${cur.length ? `<div class="when" style="margin-top:6px;font-weight:600">${ic('layers', 'sm')} الحين: ${cur.map(p => esc(p.name)).join('، ')}</div>` : ''}</div>`;
+  return `<div class="card launch"><div class="ch">${ic('launch', 'ic')} العد التنازلي لإطلاق المنصة</div>
+    ${cdHTML()}<div class="when">${ic('cal', 'sm')} موعد الإطلاق: ${esc(longDay(ld))}</div></div>`;
 }
 function gantt() {
   const P = S().phases || [], ld = S().launchDate || '2026-12-20';
@@ -56,20 +55,21 @@ function feedItem(d) {
 function pHome() {
   const T = (db.tasks || []).filter(t => t.status !== 'ملغاة' && t.status !== 'مقترحة');
   const done = T.filter(t => t.status === 'مكتملة').length, prog = T.filter(t => ['قيد التنفيذ', 'قيد المراجعة', 'بانتظار رد'].includes(t.status)).length, late = lateTasks().length;
-  const mine = myOpen().length, pct = overallProgress(), act = db.members.filter(m => activeToday(m.name)).length;
+  const pct = overallProgress(), act = db.members.filter(m => activeToday(m.name)).length;
   const tab = q.ht || 'cur', L = homeTabs(), list = L[tab].list;
-  return `${ph('home', `أهلًا ${esc(me)} 👋`, `${esc(longDay(today()))} · ${mine ? `عندك ${mine} مهمة مفتوحة` : 'ما عندك مهام مفتوحة'}`, canEdit() ? `<button class="btn" id="addT">${ic('plus')} إضافة مهمة</button>` : '')}
-  <div class="dash">
+  const st = (cls, icon, label, n, extra = '') => `<div class="card st ${cls}" ${extra}><div><div class="l">${label}</div><div class="n">${n}</div></div><div class="k">${ic(icon, 'lg')}</div></div>`;
+  return `<div class="dash">
+    <div class="c12 kstats">
+      <div class="card pgc"><div class="h">${ic('reports', 'ic')} تقدّم المشروع العام</div><div class="prog"><div class="bar"><i style="width:${pct}%"></i></div><span class="pc">%${pct}</span></div></div>
+      ${st('blue', 'layers', 'إجمالي المهام', T.length)}
+      ${st('green', 'check', 'مكتملة', done)}
+      ${st('teal', 'loader', 'قيد التنفيذ', prog)}
+      ${st('red', 'alert', 'المهام المتأخرة', late, canEdit() ? 'data-go="tasks?tab=late" style="cursor:pointer"' : '')}
+    </div>
     <div class="c5">${launchCard()}</div>
-    <div class="card c7"><div class="ch">${ic('team', 'ic')} فريق العمل<span class="sp"></span><span class="muted" style="font-size:12.5px;font-weight:700">${act} نشط اليوم</span></div>
-      <div class="team-strip">${db.members.map(m => `<div class="mem" ${canEdit() ? `data-go="tasks?tab=all&owner=${encodeURIComponent(m.name)}" style="cursor:pointer"` : ''} title="${activeToday(m.name) ? 'نشط اليوم' : 'ما له نشاط اليوم'}"><span class="on ${activeToday(m.name) ? 'yes' : ''}"></span>${av(m.name)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></div>`).join('')}</div>
-      <div style="margin-top:16px"><div style="display:flex;justify-content:space-between;font-weight:800;color:var(--navy);margin-bottom:6px"><span>تقدّم المشروع العام</span><span class="muted" style="font-size:12px;font-weight:700">المهام وخطة الإطلاق</span></div>
-      <div class="prog"><span class="pc">${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div></div></div>
-    <div class="card kpi blue c3">${'<div class="k">' + ic('layers', 'lg') + '</div>'}<div><div class="n">${T.length}</div><div class="l">إجمالي المهام</div></div></div>
-    <div class="card kpi green c3"><div class="k">${ic('check', 'lg')}</div><div><div class="n">${done}</div><div class="l">مكتملة <span class="muted">(${T.length ? Math.round(done / T.length * 100) : 0}%)</span></div></div></div>
-    <div class="card kpi teal c3"><div class="k">${ic('loader', 'lg')}</div><div><div class="n">${prog}</div><div class="l">قيد التنفيذ والمراجعة</div></div></div>
-    <div class="card kpi red c3" ${canEdit() ? 'data-go="tasks?tab=late" style="cursor:pointer"' : ''}><div class="k">${ic('alert', 'lg')}</div><div><div class="n">${late}</div><div class="l">المهام المتأخرة</div></div></div>
-    <div class="card c8"><div class="ch">${ic('tasks', 'ic')} المهام والأولويات<span class="sp"></span>${canEdit() ? `<a class="btn ghost sm" data-go="tasks?tab=${L[tab].go}">عرض الكل (${list.length})</a>` : ''}</div>
+    <div class="card c7"><div class="ch">${ic('team', 'ic')} فريق العمل<span class="muted" style="font-size:12.5px;font-weight:700;margin-inline-start:8px">${act} نشط اليوم</span><span class="sp"></span>${canEdit() ? `<button class="btn soft sm" id="addD">${ic('edit', 'sm')} سجّل إنجاز اليوم</button>` : ''}</div>
+      <div class="team-strip">${db.members.map(m => `<div class="mem" ${canEdit() ? `data-go="tasks?tab=all&owner=${encodeURIComponent(m.name)}" style="cursor:pointer"` : ''} title="${activeToday(m.name) ? 'نشط اليوم' : 'ما له نشاط اليوم'}"><span class="on ${activeToday(m.name) ? 'yes' : ''}"></span>${av(m.name)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></div>`).join('')}</div></div>
+    <div class="card c8"><div class="ch">${ic('tasks', 'ic')} المهام والأولويات<span class="sp"></span>${canEdit() ? `<button class="btn sm" id="addT">${ic('plus', 'sm')} إضافة مهمة</button><a class="btn ghost sm" data-go="tasks?tab=${L[tab].go}">عرض الكل (${list.length})</a>` : ''}</div>
       <div class="tabs" id="htabs">${Object.entries(L).map(([k, v]) => `<button data-ht="${k}" class="${tab === k ? 'on' : ''}">${v.l}<span class="c">${v.list.length}</span></button>`).join('')}</div>
       ${tab === 'ph' ? phaseList() : taskTable(sortTasks(list).slice(0, 8), L[tab].empty)}</div>
     <div class="card c4"><div class="ch">${ic('orders', 'ic')} سجل الأوامر والقرارات<span class="sp"></span>${dueReviews().length ? `<span class="pill amber">${dueReviews().length} تحتاج مراجعة</span>` : ''}</div>
@@ -95,6 +95,7 @@ pHome.bind = () => {
   cdStart();
   $$('[data-ht]').forEach(b => b.onclick = () => setQ({ ht: b.dataset.ht }));
   const a = $('#addT'); if (a) a.onclick = () => taskModal();
+  const d = $('#addD'); if (d) d.onclick = () => dailyModal();
 };
 
 /* ---------- المهام ---------- */

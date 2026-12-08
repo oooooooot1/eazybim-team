@@ -220,7 +220,7 @@ async function chatTick() {
           await prefetch();
         }
         const after = chatUnread();
-        if (after > before && !(CH.open && CH.conv)) { const c = convList().find(x => unreadOf(x)); if (c) toast(`💬 رسالة جديدة${c.group ? ' في قروب الفريق' : ' من ' + c.name}`); }
+        if (after > before) { if (pref('chatSound')) chatBeep(); if (!(CH.open && CH.conv) && pref('chatToast')) { const c = convList().find(x => unreadOf(x)); if (c) toast(`💬 رسالة جديدة${c.group ? ' في قروب الفريق' : ' من ' + c.name}`); } }
         updateBadges();
       }
     }
@@ -228,3 +228,5 @@ async function chatTick() {
   CH.busy = false; CH.t = setTimeout(chatTick, CH.open ? 5000 : 30000);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) chatTick(); });
+/* نغمة قصيرة للرسالة الجديدة */
+function chatBeep() { try { const a = chatBeep.ac = chatBeep.ac || new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(880, a.currentTime); o.frequency.setValueAtTime(1320, a.currentTime + .09); g.gain.setValueAtTime(.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(.18, a.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .28); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + .3); } catch { } }
