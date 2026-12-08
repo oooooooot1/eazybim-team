@@ -107,7 +107,27 @@ const GH = {
   async del(path, sha, msg) { return this.api(`/repos/${CFG.owner}/${CFG.repo}/contents/${path}`, { method: 'DELETE', body: JSON.stringify({ message: msg, sha, branch: CFG.branch }) }); },
   async blob(path) { const r = await this.api(`/repos/${CFG.owner}/${CFG.repo}/contents/${path}?ref=${CFG.branch}`, { raw: true, headers: { Accept: 'application/vnd.github.raw+json' } }); return r.blob(); },
   async meta(path) { const j = await this.api(`/repos/${CFG.owner}/${CFG.repo}/contents/${path}?ref=${CFG.branch}&t=${Date.now()}`, { headers: { Accept: 'application/vnd.github.object+json' } }).catch(() => null); return j; },
-  async log(n = 100) { const j = await this.api(`/repos/${CFG.owner}/${CFG.repo}/commits?per_page=${n}&sha=${CFG.branch}`); return j.map(c => ({ at: c.commit.author.date, msg: c.commit.message })); },
+  async log(n = 100) {
+    const out = [];
+    for (let p = 1; out.length < n && p <= Math.ceil(n / 100); p++) {
+      const j = await this.api(`/repos/${CFG.owner}/${CFG.repo}/commits?per_page=100&page=${p}&sha=${CFG.branch}`);
+      out.push(...j.map(c => ({ at: c.commit.author.date, msg: c.commit.message }))); if (j.length < 100) break;
+    }
+    return out.slice(0, n);
+  },
+  /* الملفات الكبيرة (لين 100 ميقا): Git Data API بدل contents */
+  async putBig(path, bytes, msg) {
+    const R = `/repos/${CFG.owner}/${CFG.repo}`, J = (u, method, body) => this.api(R + u, { method, body: JSON.stringify(body) });
+    const blob = await J('/git/blobs', 'POST', { content: b64e(bytes), encoding: 'base64' });
+    for (let i = 0; i < 6; i++) {
+      const ref = await this.api(`${R}/git/ref/heads/${CFG.branch}?t=${Date.now()}`), base = ref.object.sha, cm = await this.api(`${R}/git/commits/${base}`);
+      const tree = await J('/git/trees', 'POST', { base_tree: cm.tree.sha, tree: [{ path, mode: '100644', type: 'blob', sha: blob.sha }] });
+      const nc = await J('/git/commits', 'POST', { message: msg, tree: tree.sha, parents: [base] });
+      try { await J(`/git/refs/heads/${CFG.branch}`, 'PATCH', { sha: nc.sha }); return blob.sha; }
+      catch (e) { if (e.status !== 422 && e.status !== 409) throw e; await new Promise(r => setTimeout(r, 400 + Math.random() * 900)); }
+    }
+    throw new Error('الرفع تعارض مع تعديلات ثانية. جرّب مرة ثانية');
+  },
   async head() { const b = await this.api(`/repos/${CFG.owner}/${CFG.repo}/branches/${CFG.branch}`); return b.commit.sha; }
 };
 const LOCAL = {
@@ -123,6 +143,7 @@ const LOCAL = {
   },
   async del(path) { localStorage.removeItem('ezd_' + path); },
   async blob() { return new Blob(['(تجربة)']); },
+  async putBig(path, bytes, msg) { return this.put(path, bytes, undefined, msg); },
   async log() { return JSON.parse(localStorage.getItem('ezd__log') || '[]'); },
   async head() { return 'l'; }
 };
@@ -198,3 +219,14 @@ async function login(u, pw, remember) {
   const { token } = await unseal(await rawKey(b64Bytes(p.k)), t.data);
   saveSession({ token, k: p.k, me: p.member, u: normU(u) }, remember);
 }
+
+/* ---------- سجل النشاط: مين دخل، ومين فتح وش (يتجمّع ويتحفظ كل دقيقتين بتعديل واحد) ---------- */
+let ACT = [], actLast = '';
+function track(a) { if (!me || DEMO) return; a = String(a).slice(0, 140); if (a === actLast) return; actLast = a; ACT.push({ by: me, at: nowStamp(), a }); }
+async function flushAct() {
+  if (!ACT.length || !me || DEMO || flushAct.busy) return; flushAct.busy = true; const b = ACT; ACT = [];
+  try { await mutatePath('data/activity.json', [], arr => { arr.push(...b); if (arr.length > 3000) arr.splice(0, arr.length - 3000); }, 'نشاط'); }
+  catch { ACT = b.concat(ACT); } finally { flushAct.busy = false; }
+}
+setInterval(flushAct, 120000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAct(); });

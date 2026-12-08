@@ -15,7 +15,8 @@ async function refresh(manual, knownHead) {
     await loadAll();
     if (!manual) diffNotify(before);
     if (route === 'minutes' && !ED.dirty) ED.html = null;
-    if (!$('#modal').hidden) { refresh.dirty = true; return; } // نافذة مفتوحة: نحدّث الصفحة بعد ما تنقفل
+    if (!$('#modal').hidden) { refresh.dirty = true; return; }
+    if ($('#qa') && $('#qa').contains(document.activeElement)) { refresh.dirty = true; return; } // يكتب مهمة جديدة: لا نقطع عليه // نافذة مفتوحة: نحدّث الصفحة بعد ما تنقفل
     render.keep = true; render(); if (manual) toast('تحدّث');
   } catch (e) { if (e.status === 401) toast('مفتاح النظام انتهى. السوبر أدمن يجدّده من الإعدادات.', true); else if (manual) toast(errMsg(e), true); }
   finally { refresh.busy = false; }
@@ -30,7 +31,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   const s = loadSession();
   if (s && s.token) {
     SES = s; GH.token = s.token; me = s.me;
-    try { await boot(); return; } catch (e) { if (e.status !== 401 && e.status !== 404) toast(errMsg(e), true); }
+    try { await boot(); track('فتح النظام'); return; } catch (e) { if (e.status !== 401 && e.status !== 404) toast(errMsg(e), true); }
     GH.token = ''; SES = null; me = ''; localStorage.removeItem('ez_s'); sessionStorage.removeItem('ez_s');
   }
   try { const t = await authGet('t.json'); t ? loginView() : setupView(); }

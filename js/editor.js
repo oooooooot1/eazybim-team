@@ -61,15 +61,16 @@ function pMinutes() {
         <div class="grp"><button data-c="undo" title="تراجع (Ctrl+Z)">↶</button><button data-c="redo" title="إعادة (Ctrl+Y)">↷</button></div>
         <div class="grp"><select id="blk" title="نوع السطر"><option value="p">نص عادي</option><option value="h1">عنوان رئيسي</option><option value="h2">عنوان اجتماع</option><option value="h3">عنوان فرعي</option></select></div>
         <div class="grp"><button data-c="bold" title="عريض (Ctrl+B)"><b>B</b></button><button data-c="italic" title="مائل (Ctrl+I)"><i style="font-family:serif">I</i></button><button data-c="underline" title="تسطير (Ctrl+U)"><u>U</u></button><button data-c="strikeThrough" title="يتوسطه خط"><s>S</s></button></div>
-        <div class="grp"><button data-color="#EE0000" title="مطلوب / تنفيذ (أحمر)"><span class="sw" style="background:#EE0000"></span>مطلوب</button><button data-color="#0070C0" title="اتفاق (أزرق)"><span class="sw" style="background:#0070C0"></span>اتفاق</button><button data-color="#111111" title="عام (أسود)"><span class="sw" style="background:#111"></span>عام</button><button data-hl="#fff59d" title="تظليل أصفر"><span class="sw" style="background:#fff59d"></span></button><button data-hl="#c8f7d4" title="تظليل أخضر"><span class="sw" style="background:#c8f7d4"></span></button><button data-hl="transparent" title="شيل التظليل">⌀</button></div>
+        <div class="grp"><button data-color="#EE0000" title="أحمر = تم / خلص"><span class="sw" style="background:#EE0000"></span>تم</button><button data-color="#0070C0" title="أزرق = قيد العمل"><span class="sw" style="background:#0070C0"></span>قيد العمل</button><button data-color="#111111" title="أسود = عام / لسه ما انسوى"><span class="sw" style="background:#111"></span>عام / لسه</button><button data-hl="#FFE066" title="أصفر = يحتاج تركيز"><span class="sw" style="background:#FFE066"></span>يحتاج تركيز</button><button data-hl="#c8f7d4" title="تظليل أخضر"><span class="sw" style="background:#c8f7d4"></span></button><button data-hl="transparent" title="شيل التظليل">⌀</button></div>
         <div class="grp"><button data-c="insertOrderedList" title="قائمة مرقّمة">${AL('M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1')}</button><button data-c="insertUnorderedList" title="نقاط">${AL('M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01')}</button><button data-c="indent" title="مسافة للداخل (Tab)">${AL('M21 6H11M21 12H11M21 18H11M3 8l4 4-4 4')}</button><button data-c="outdent" title="مسافة للخارج (Shift+Tab)">${AL('M21 6H11M21 12H11M21 18H11M7 8l-4 4 4 4')}</button></div>
         <div class="grp"><button data-c="justifyRight" title="يمين">${AL('M21 6H3M21 12H9M21 18H7')}</button><button data-c="justifyCenter" title="وسط">${AL('M21 6H3M17 12H7M19 18H5')}</button><button data-c="justifyLeft" title="يسار">${AL('M3 6h18M3 12h12M3 18h14')}</button></div>
         <div class="grp"><button id="tick" title="علّم السطر خلص ✔️">✔️ تم</button><button id="meet" title="عنوان اجتماع جديد بتاريخ اليوم">${ic('plus', 'sm')} اجتماع جديد</button><button id="ment" title="اذكر شخص">@ ذكر</button><button id="tblB" title="جدول">${AL('M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18')}</button><button data-c="insertHorizontalRule" title="خط فاصل">―</button></div>
+        <div class="grp"><button id="zBig" title="تكبير الصفحة: تاخذ الشاشة كاملة">⤢ تكبير</button><button id="zOut" title="تصغير الخط">A−</button><button id="zIn" title="تكبير الخط">A+</button></div>
         <div class="grp"><button id="exp" title="تنزيل كملف Word">${ic('word', 'sm')} Word</button><button id="prn" title="طباعة أو حفظ PDF">${ic('print', 'sm')}</button></div>
       </div>
       <div class="docbar"><input id="dTitle" value="${esc(m.title)}" style="width:auto;min-width:220px;padding:4px 10px;font-weight:800;color:var(--navy)" title="اسم المحضر">
         <span id="dSt">…</span><span id="dWc"></span><span class="sp"></span>
-        <span style="color:#EE0000;font-weight:700">● مطلوب</span><span style="color:#0070C0;font-weight:700">● اتفاق</span><span>✔️ تم</span>
+        <span class="lgd"><span style="color:#EE0000">● تم</span><span style="color:#0070C0">● قيد العمل</span><span style="color:#111">● عام / لسه</span><span style="background:#FFE066;padding:0 6px;border-radius:5px">يحتاج تركيز</span></span>
         <input id="dFind" type="search" placeholder="ابحث في المحضر" style="width:170px;padding:4px 10px" value="${esc(q.find || '')}">
         ${isSuper() ? `<button class="btn ghost sm" id="dDel" title="حذف المحضر">${ic('trash', 'sm')}</button>` : ''}</div>
       <div class="desk"><div class="paper" id="paper" contenteditable="false" spellcheck="false"><div class="empty">يحمّل المحضر…</div></div></div>`
@@ -80,7 +81,7 @@ pMinutes.bind = async () => {
   $$('[data-doc]').forEach(e => e.onclick = () => go('minutes', { id: e.dataset.doc }));
   const M = db.minutes || [], id = q.id && M.some(m => m.id === q.id) ? q.id : (M[0] || {}).id;
   if (!id) return;
-  if (ED.id !== id) { await flushRelease(); ED = newED(id); }
+  if (ED.id !== id) { await flushRelease(); ED = newED(id); track('فتح محضر: ' + ((db.minutes || []).find(m => m.id === id) || {}).title); }
   if (ED.html == null) {
     try {
       const [r, mm] = await Promise.all([store.get(docPath(id)), store.get('data/minutes.json')]);
@@ -127,6 +128,11 @@ function setupPaper() {
   $$('[data-hl]').forEach(b => b.onclick = () => { restore(); document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, b.dataset.hl); document.execCommand('styleWithCSS', false, false); paper.dispatchEvent(new Event('input')); });
   $('#blk').onchange = () => run('formatBlock', '<' + $('#blk').value + '>');
   $('#tick').onclick = () => { restore(); toggleTick(); };
+  const zApply = () => { const z = +(localStorage.getItem('ez_dz') || 1); document.body.classList.toggle('docbig', localStorage.getItem('ez_dbig') === '1'); paper.style.zoom = z; $('#zBig').classList.toggle('act', localStorage.getItem('ez_dbig') === '1'); $('#zBig').textContent = localStorage.getItem('ez_dbig') === '1' ? '⤡ رجّعها' : '⤢ تكبير'; };
+  $('#zBig').onclick = () => { const on = localStorage.getItem('ez_dbig') !== '1'; localStorage.setItem('ez_dbig', on ? '1' : '0'); if (on && +(localStorage.getItem('ez_dz') || 1) < 1.2) localStorage.setItem('ez_dz', '1.2'); if (!on) localStorage.setItem('ez_dz', '1'); zApply(); };
+  const zStep = d => { const z = Math.min(1.8, Math.max(.8, Math.round((+(localStorage.getItem('ez_dz') || 1) + d) * 10) / 10)); localStorage.setItem('ez_dz', z); zApply(); };
+  $('#zIn').onclick = () => zStep(.1); $('#zOut').onclick = () => zStep(-.1);
+  zApply();
   $('#meet').onclick = () => {
     const d = new Date(), h = document.createElement('h2'), ol = document.createElement('ol'), li = document.createElement('li');
     h.textContent = `اجتماع ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; li.innerHTML = '<br>'; ol.appendChild(li);
@@ -173,20 +179,22 @@ function selPop() {
   const text = s.toString().replace(/\s+/g, ' ').trim(); if (text.length < 3) return;
   const r = s.getRangeAt(0).getBoundingClientRect(), p = document.createElement('div');
   p.className = 'selpop'; p.id = 'selpop';
-  p.innerHTML = `<button data-sp="t">${ic('tasks', 'sm')} ← مهمة</button><button data-sp="o">${ic('orders', 'sm')} ← أمر/قرار</button>${paper.isContentEditable ? `<button data-sp="r" title="مطلوب"><span class="sw" style="background:#EE0000"></span></button><button data-sp="b" title="اتفاق"><span class="sw" style="background:#0070C0"></span></button><button data-sp="k">✔️</button>` : ''}`;
+  p.innerHTML = `<button data-sp="t">${ic('tasks', 'sm')} ← مهمة</button><button data-sp="o">${ic('orders', 'sm')} ← أمر/قرار</button>${paper.isContentEditable ? `<button data-sp="r" title="تم"><span class="sw" style="background:#EE0000"></span></button><button data-sp="b" title="قيد العمل"><span class="sw" style="background:#0070C0"></span></button><button data-sp="y" title="يحتاج تركيز"><span class="sw" style="background:#FFE066"></span></button><button data-sp="k">✔️</button>` : ''}`;
   document.body.appendChild(p);
   p.style.top = (r.top + scrollY - p.offsetHeight - 8) + 'px'; p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left + r.width / 2 - p.offsetWidth / 2)) + 'px';
   const ctx = (() => { let n = s.anchorNode; while (n && n !== paper && !(n.nodeType === 1 && /^(LI|P|H1|H2|H3)$/.test(n.tagName))) n = n.parentNode; return n && n !== paper ? n.textContent : text; })();
   const who = (ctx.match(/\(([^)]+)\)/g) || []).map(x => x.slice(1, -1).trim()).find(x => names().includes(x)) || '';
   const col = getComputedStyle(s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentNode).color;
-  const blue = /rgb\(0, 112, 192\)/.test(col);
+  const blue = /rgb\(0, 112, 192\)/.test(col), red = /rgb\(238, 0, 0\)/.test(col);
+  const hl = (() => { let n = s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentNode; while (n && n !== paper) { const b = getComputedStyle(n).backgroundColor; if (/rgb\(255, 224, 102\)/.test(b)) return true; n = n.parentNode; } return false; })();
   const title = docMeta().title || 'محضر', clean_ = text.replace(/✔️/g, '').replace(/\(([^)]+)\)\s*$/, '').trim();
   p.onmousedown = e => e.preventDefault();
   $$('[data-sp]', p).forEach(b => b.onclick = () => {
     p.remove(); const k = b.dataset.sp;
-    if (k === 't') taskModal(null, { title: clean_, details: `من «${title}»${who ? ' · طلبها ' + who : ''}`, requestedBy: who || me, source: `محضر ${ED.id}`, status: text.includes('✔️') ? 'مكتملة' : 'لم تبدأ' });
+    if (k === 't') taskModal(null, { title: clean_, details: `من «${title}»${who ? ' · طلبها ' + who : ''}`, requestedBy: who || me, source: `محضر ${ED.id}`, status: text.includes('✔️') || red ? 'مكتملة' : blue ? 'قيد التنفيذ' : 'لم تبدأ', ...(hl ? { priority: 'مرتفع' } : {}) });
     else if (k === 'o') orderModal(null, { text: clean_, who: who || 'أبو يوسف', type: blue ? 'قرار' : 'أمر/توجيه', minutes: ED.id, channel: 'اجتماع' });
     else if (k === 'k') toggleTick();
+    else if (k === 'y') { document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, '#FFE066'); document.execCommand('styleWithCSS', false, false); paper.dispatchEvent(new Event('input')); }
     else { document.execCommand('styleWithCSS', false, true); document.execCommand('foreColor', false, k === 'r' ? '#EE0000' : '#0070C0'); document.execCommand('styleWithCSS', false, false); paper.dispatchEvent(new Event('input')); }
   });
   const off = e => { if (!p.contains(e.target)) { p.remove(); document.removeEventListener('mousedown', off); } };

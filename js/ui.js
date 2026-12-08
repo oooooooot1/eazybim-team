@@ -120,6 +120,8 @@ function render() {
   // الحساب انوقف أو تبدّل اسم مستخدمه من جهاز ثاني: هالجهاز يطلع على طول
   if (!DEMO && SES && (meM().username || '') !== SES.u) { localStorage.removeItem('ez_s'); sessionStorage.removeItem('ez_s'); GH.token = ''; return loginView('حسابك انوقف أو تغيّر دخوله. ادخل من جديد، أو كلّم المدير.'); }
   const y = window.scrollY; closePop(); if (route !== 'settings') { SD = null; pSettings.saved = ''; }
+  if (route !== 'minutes') document.body.classList.remove('docbig');
+  track('فتح صفحة: ' + ((NAV.find(n => n[0] === route) || [, 'حسابي'])[1]));
   app(shell(PAGES()[route]()));
   bindShell(); (PAGES()[route].bind || (() => { }))();
   bindCommon(document);
@@ -135,7 +137,7 @@ function bindShell() {
   const gs = $('#gs'); if (gs) { gs.oninput = () => searchPop(gs); gs.onfocus = () => gs.value && searchPop(gs); }
 }
 function bindCommon(root) {
-  $$('[data-task]', root).forEach(e => e.onclick = ev => { if (ev.target.closest('[data-done]')) return; ev.stopPropagation(); taskModal(e.dataset.task); });
+  $$('[data-task]', root).forEach(e => e.onclick = ev => { if (ev.target.closest('[data-done],select')) return; ev.stopPropagation(); taskModal(e.dataset.task); });
   $$('[data-ord]', root).forEach(e => e.onclick = ev => { ev.stopPropagation(); orderModal(e.dataset.ord); });
   $$('[data-go]', root).forEach(e => e.onclick = ev => { ev.preventDefault(); const [r, p] = e.dataset.go.split('?'); go(r, Object.fromEntries(new URLSearchParams(p || ''))); });
   $$('[data-done]', root).forEach(e => e.onclick = ev => { ev.stopPropagation(); quickDone(e.dataset.done); });
@@ -176,7 +178,7 @@ function form(rows, v) {
   }).join('')}</div>`).join('');
 }
 /* «＋ إضافة جديد…» آخر أي قائمة (النوع، المرحلة، الفريق): يضيف بدون ما يروح للإعدادات */
-const ADD_L = { types: 'نوع المهمة', phases: 'المرحلة', teams: 'الفريق' };
+const ADD_L = { types: 'التصنيف', phases: 'المرحلة', teams: 'الفريق', sections: 'القسم' };
 document.addEventListener('focusin', e => { const sl = e.target.closest && e.target.closest('select[data-add]'); if (sl && sl.value !== '__add') sl.dataset.prev = sl.value; });
 document.addEventListener('change', e => {
   const sl = e.target.closest && e.target.closest('select[data-add]'); if (!sl || sl.value !== '__add') return;
@@ -282,7 +284,7 @@ function loginView(err, info) {
   const go_ = async () => {
     const u = $('#lu').value, p = $('#lp').value; if (!u || !p) return;
     $('#go').disabled = true; $('#go').textContent = 'يتحقق…';
-    try { await login(u, p, $('#lr').checked); await boot(); }
+    try { await login(u, p, $('#lr').checked); await boot(); track('دخل النظام'); }
     catch (e) { loginView(e.status ? errMsg(e) : e.message); }
   };
   $('#go').onclick = go_; $('#lp').onkeydown = e => { if (e.key === 'Enter') go_(); };
