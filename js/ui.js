@@ -1,0 +1,362 @@
+/* نظام فريق eazyBIM: الهيكل (القائمة، الشريط العلوي، النوافذ، التنبيهات، البحث) */
+'use strict';
+/* الصفحات ومين يشوفها: v = مشاهد، a = أدمن، s = سوبر أدمن */
+const NAV = [
+  ['home', 'لوحة التحكم', 'home', 'v'],
+  ['tasks', 'المهام والأولويات', 'tasks', 'a'],
+  ['orders', 'سجل الأوامر والقرارات', 'orders', 'a'],
+  ['reports', 'التقارير والمتابعة', 'reports', 'a'],
+  ['minutes', 'الاجتماعات والمحاضر', 'minutes', 'a'],
+  ['launch', 'خطة الإطلاق', 'launch', 'a'],
+  ['team', 'الفريق والصلاحيات', 'team', 'a'],
+  ['files', 'الملفات والمستندات', 'files', 'a'],
+  ['settings', 'الإعدادات', 'settings', 's'],
+];
+const LV = { viewer: 0, admin: 1, super: 2 }, NEED = { v: 0, a: 1, s: 2 };
+const allowed = r => { const n = NAV.find(x => x[0] === r); return n && LV[access()] >= NEED[n[3]]; };
+let route = 'home', q = {};
+function parseRoute() {
+  const h = location.hash.replace(/^#\/?/, ''); const [r, s] = h.split('?');
+  route = NAV.some(n => n[0] === r) ? r : 'home'; q = Object.fromEntries(new URLSearchParams(s || ''));
+  if (!allowed(route)) route = 'home';
+}
+function go(r, params) { const h = '#/' + r + (params && Object.keys(params).length ? '?' + new URLSearchParams(params) : ''); if (location.hash === h) { parseRoute(); render(); } else location.hash = h; }
+function setQ(patch) { const n = { ...q, ...patch }; Object.keys(n).forEach(k => (n[k] === '' || n[k] == null) && delete n[k]); history.replaceState(null, '', '#/' + route + (Object.keys(n).length ? '?' + new URLSearchParams(n) : '')); q = n; render(); }
+window.addEventListener('hashchange', () => { if (typeof leaveEditor === 'function' && !leaveEditor()) return; parseRoute(); render(); window.scrollTo(0, 0); });
+
+/* ---------- المهام: حالات ومساعدات ---------- */
+const isClosed = t => t.status === 'مكتملة' || t.status === 'ملغاة';
+const isOpen = t => !isClosed(t) && t.status !== 'مقترحة';
+function tState(t) {
+  if (isClosed(t)) return 'closed';
+  if (t.status === 'مؤجلة') return t.reviewOn && t.reviewOn <= today() ? 'review' : 'parked';
+  if (!t.due) return 'none'; const d = dayDiff(t.due, today());
+  return d < 0 ? 'late' : d === 0 ? 'today' : d <= 2 ? 'soon' : 'ok';
+}
+const ST_CLASS = { 'مقترحة': 'violet', 'لم تبدأ': 'grey', 'قيد التنفيذ': '', 'قيد المراجعة': 'amber', 'بانتظار رد': 'orange', 'مؤجلة': 'teal', 'مكتملة': 'green', 'ملغاة': 'grey' };
+const stPill = s => `<span class="pill ${ST_CLASS[s] ?? 'grey'}">${esc(s)}</span>`;
+function priFlag(n) { if (!n) return '<span class="muted">—</span>'; const p = priOf(n); return `<span class="flag" style="color:${p.color};background:${p.color}14">${ic('flag', 'sm')}${esc(p.name)}</span>`; }
+function dueCell(t) {
+  if (!t.due) return `<span class="muted">—</span>`; const s = tState(t);
+  const c = s === 'late' ? 'var(--red)' : s === 'today' ? 'var(--orange)' : s === 'soon' ? 'var(--amber)' : 'var(--ink2)';
+  const extra = s === 'late' ? ` <small>(متأخرة ${-dayDiff(t.due, today())} يوم)</small>` : '';
+  return `<span style="color:${c};font-weight:700;white-space:nowrap">${esc(dShort(t.due))}${extra}</span>`;
+}
+const ownerCell = n => n ? `<span class="own">${av(n)}${esc(n)}</span>` : `<span class="muted" style="white-space:nowrap">بدون مسؤول</span>`;
+const lateTasks = () => (db.tasks || []).filter(t => isOpen(t) && tState(t) === 'late');
+const myOpen = () => (db.tasks || []).filter(t => isOpen(t) && t.owner === me);
+const priRank = n => { const i = PRIS().findIndex(p => p.name === n); return i < 0 ? 9 : i; };
+const sortTasks = arr => arr.slice().sort((a, b) => {
+  const la = tState(a) === 'late' ? 0 : 1, lb = tState(b) === 'late' ? 0 : 1; if (la !== lb) return la - lb;
+  if (priRank(a.priority) !== priRank(b.priority)) return priRank(a.priority) - priRank(b.priority);
+  return (a.due || '9999').localeCompare(b.due || '9999') || a.id.localeCompare(b.id);
+});
+const phaseOf = id => (S().phases || []).find(p => p.id === id);
+function phaseProgress(ph) {
+  const items = [...(db.launch || []).filter(x => x.phase === ph.id), ...(db.tasks || []).filter(t => t.phase === ph.id && t.status !== 'ملغاة' && t.status !== 'مقترحة')];
+  if (!items.length) { const tot = dayDiff(ph.end, ph.start) + 1, gone = dayDiff(today(), ph.start) + 1; return { pct: Math.max(0, Math.min(100, Math.round(gone / tot * 100))), n: 0, done: 0, byTime: true }; }
+  const done = items.filter(x => x.status === 'مكتملة' || x.status === 'تم').length;
+  return { pct: Math.round(done / items.length * 100), n: items.length, done };
+}
+function overallProgress() {
+  const t = (db.tasks || []).filter(x => x.status !== 'ملغاة' && x.status !== 'مقترحة'), l = db.launch || [];
+  const tot = t.length + l.length * 3, done = t.filter(x => x.status === 'مكتملة').length + l.filter(x => x.status === 'مكتملة' || x.status === 'تم').length * 3;
+  return tot ? Math.round(done / tot * 100) : 0;
+}
+function activeToday(name) {
+  const d = today(), hit = x => (x.updatedBy === name && (x.updatedAt || '').slice(0, 10) === d) || (x.createdBy === name && (x.createdAt || '').slice(0, 10) === d);
+  return name === me || (db.daily || []).some(r => r.member === name && r.date === d) || (db.tasks || []).some(hit) || (db.decisions || []).some(hit) || (db.minutes || []).some(hit) || (db.files || []).some(hit);
+}
+
+/* ---------- الهيكل ---------- */
+function shell(body) {
+  const badge = { tasks: lateTasks().length, orders: dueReviews().length };
+  const nav = NAV.filter(n => allowed(n[0])).map(([k, l, i]) => `<a href="#/${k}" class="${route === k ? 'on' : ''}">${ic(i)}<span>${l}</span>${badge[k] ? `<span class="cnt">${badge[k]}</span>` : ''}</a>`).join('');
+  const n = notes(), nn = n.filter(x => x.fresh).length;
+  return `<div class="shell"><aside class="side" id="side">
+    <a class="logo" href="#/home"><img src="assets/logo-dark.png" alt="eazyBIM"></a><div class="tag">نظام إدارة الفريق الداخلي</div>
+    <div class="who" id="who" style="cursor:pointer" title="حسابي">${av(me, 46)}<div><b>${esc(me)}</b><small>${esc(ACCESS[access()])}${DEMO ? ' · تجربة' : ''}</small></div></div>
+    <nav class="nav">${nav}</nav>
+    <div class="foot">${lastSync ? 'آخر تحديث ' + lastSync.toLocaleTimeString('ar-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : ''} · <a id="refresh" style="color:#9DB2CF">تحديث</a><br>البيانات محفوظة في GitHub (خاص)</div>
+  </aside><main>
+    <div class="topbar">
+      <button class="iconbtn burger" id="burger" title="القائمة">${ic('menu')}</button>
+      ${canEdit() ? `<div class="search">${ic('search')}<input id="gs" type="search" placeholder="ابحث في المهام والأوامر والمحاضر والملفات…" autocomplete="off"></div>` : ''}
+      <span class="sp"></span>
+      <span class="date">${ic('cal', 'sm')}${esc(longDay(today()))}</span>
+      <button class="iconbtn" id="bell" title="التنبيهات">${ic('bell')}${nn ? `<span class="dot">${nn > 99 ? '99+' : nn}</span>` : ''}</button>
+      ${isSuper() ? `<a class="iconbtn" href="#/settings" title="الإعدادات">${ic('settings')}</a>` : ''}
+      <button class="iconbtn" id="acct" title="حسابي">${ic('user')}</button>
+    </div>
+    <div class="page">${body}</div></main></div>`;
+}
+const ph = (icon, title, sub, actions = '') => `<div class="ph"><div class="ic">${ic(icon, 'lg')}</div><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><span class="sp"></span>${actions}</div>`;
+const app = html => { $('#app').innerHTML = html; };
+
+const PAGES = () => ({ home: pHome, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, files: pFiles, settings: pSettings });
+function render() {
+  if (!db.members) return;
+  if (!me || !db.members.some(m => m.name === me)) { if (DEMO) return pickMe(); return app(`<div class="login"><div class="card box">اسمك «${esc(me)}» مو موجود في الفريق. كلّم المدير. <button class="btn sm" onclick="logout()">خروج</button></div></div>`); }
+  const y = window.scrollY; closePop(); if (route !== 'settings') { SD = null; pSettings.saved = ''; }
+  app(shell(PAGES()[route]()));
+  bindShell(); (PAGES()[route].bind || (() => { }))();
+  bindCommon(document);
+  if (render.keep) { window.scrollTo(0, y); render.keep = false; }
+}
+function bindShell() {
+  $('#refresh').onclick = () => refresh(true);
+  $('#who').onclick = $('#acct').onclick = e => acctMenu(e.currentTarget);
+  $('#burger').onclick = () => { $('#side').classList.toggle('open'); };
+  $$('#side .nav a').forEach(a => a.addEventListener('click', () => $('#side').classList.remove('open')));
+  $('#bell').onclick = e => bellPop(e.currentTarget);
+  const gs = $('#gs'); if (gs) { gs.oninput = () => searchPop(gs); gs.onfocus = () => gs.value && searchPop(gs); }
+}
+function bindCommon(root) {
+  $$('[data-task]', root).forEach(e => e.onclick = ev => { if (ev.target.closest('[data-done]')) return; ev.stopPropagation(); taskModal(e.dataset.task); });
+  $$('[data-ord]', root).forEach(e => e.onclick = ev => { ev.stopPropagation(); orderModal(e.dataset.ord); });
+  $$('[data-go]', root).forEach(e => e.onclick = ev => { ev.preventDefault(); const [r, p] = e.dataset.go.split('?'); go(r, Object.fromEntries(new URLSearchParams(p || ''))); });
+  $$('[data-done]', root).forEach(e => e.onclick = ev => { ev.stopPropagation(); quickDone(e.dataset.done); });
+}
+
+/* ---------- نوافذ ونماذج ---------- */
+function modal(html, bind, wide) {
+  const m = $('#modal'); m.innerHTML = `<div class="dlg" ${wide ? 'style="width:min(980px,100%)"' : ''}>${html}</div>`; m.hidden = false;
+  m.onmousedown = e => { if (e.target === m) close(); };
+  document.onkeydown = e => { if (e.key === 'Escape') close(); };
+  function close() { m.hidden = true; m.innerHTML = ''; document.onkeydown = null; }
+  bind && bind(close); const first = m.querySelector('input:not([type=checkbox]):not([readonly]),textarea'); if (first && !first.value && !m.querySelector('.ro')) first.focus();
+  return close;
+}
+function popOver(anchor, html, bind) {
+  closePop(); const r = anchor.getBoundingClientRect(), p = document.createElement('div');
+  p.className = 'pop'; p.id = 'pop'; p.innerHTML = html; document.body.appendChild(p);
+  const w = p.offsetWidth; let left = Math.min(Math.max(8, r.left + r.width - w), innerWidth - w - 8);
+  p.style.top = (r.bottom + scrollY + 8) + 'px'; p.style.left = left + 'px';
+  setTimeout(() => document.addEventListener('mousedown', outside), 0);
+  function outside(e) { if (!p.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) closePop(); }
+  closePop.fn = () => document.removeEventListener('mousedown', outside);
+  bind && bind(p); return p;
+}
+function closePop() { const p = $('#pop'); if (p) p.remove(); if (closePop.fn) { closePop.fn(); closePop.fn = null; } }
+function opts(list, val, blank) {
+  return (blank !== false ? `<option value="">${esc(blank || '—')}</option>` : '') + list.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${esc(l)}</option>`; }).join('');
+}
+function form(rows, v) {
+  return rows.map(row => `<div class="${row.length === 3 ? 'g3' : row.length === 2 ? 'g2' : ''}">${row.map(fd => {
+    const val = v[fd.k] ?? fd.def ?? '';
+    let inp;
+    if (fd.t === 'area') inp = `<textarea id="f_${fd.k}" placeholder="${esc(fd.ph || '')}" ${fd.rows ? `style="min-height:${fd.rows * 26}px"` : ''}>${esc(val)}</textarea>`;
+    else if (fd.t === 'sel') inp = `<select id="f_${fd.k}">${opts(fd.o, val, fd.blank)}</select>`;
+    else if (fd.t === 'chk') inp = `<label style="display:flex;gap:8px;align-items:center;font-weight:700;margin-top:26px;cursor:pointer"><input type="checkbox" id="f_${fd.k}" style="width:auto" ${val ? 'checked' : ''}>${esc(fd.l)}</label>`;
+    else inp = `<input id="f_${fd.k}" type="${fd.t || 'text'}" value="${esc(val)}" placeholder="${esc(fd.ph || '')}" ${fd.list ? `list="dl_${fd.k}"` : ''}>${fd.list ? `<datalist id="dl_${fd.k}">${fd.list.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`;
+    return `<div class="field" id="w_${fd.k}">${fd.t === 'chk' ? '' : `<label class="l">${esc(fd.l)}${fd.req ? ' <span class="req">*</span>' : ''}</label>`}${inp}${fd.h ? `<div class="hint">${fd.h}</div>` : ''}</div>`;
+  }).join('')}</div>`).join('');
+}
+function readForm(rows) { const o = {}; rows.flat().forEach(fd => { const e = $('#f_' + fd.k); if (e) o[fd.k] = fd.t === 'chk' ? e.checked : e.value.trim(); }); return o; }
+const names = () => (db.members || []).map(m => m.name);
+const hist = x => x ? `<div class="hist">${x.createdBy ? `أضافها ${esc(x.createdBy)} ${esc(stamp(x.createdAt))}` : ''}${x.updatedBy ? ` · آخر تعديل ${esc(x.updatedBy)} ${esc(stamp(x.updatedAt))}` : ''}</div>` : '';
+function confirmBox(text, yes = 'نعم') { return new Promise(res => { modal(`<h2>${ic('alert')} تأكيد</h2><p style="margin:0 0 6px">${text}</p><div class="acts"><button class="btn danger" id="y">${esc(yes)}</button><button class="btn ghost" id="n">إلغاء</button></div>`, c => { $('#y').onclick = () => { c(); res(true); }; $('#n').onclick = () => { c(); res(false); }; }); }); }
+
+/* ---------- قائمة الحساب ---------- */
+function acctMenu(anchor) {
+  popOver(anchor, `<h4>${esc(me)} · ${esc(ACCESS[access()])}</h4>
+    <div class="pi" id="pm1">${ic('user')}<div><b>حسابي</b><div class="muted" style="font-size:12px">غيّر اسم المستخدم أو كلمة المرور</div></div></div>
+    ${canEdit() ? `<div class="pi" id="pm2">${ic('edit')}<div><b>سجّل إنجاز اليوم</b></div></div>` : ''}
+    <div class="pi" id="pm3">${ic('logout')}<div><b>خروج من هالجهاز</b></div></div>`, p => {
+    $('#pm1', p).onclick = () => { closePop(); myAccount(); };
+    const d = $('#pm2', p); if (d) d.onclick = () => { closePop(); dailyModal(); };
+    $('#pm3', p).onclick = async () => { closePop(); if (await confirmBox('تطلع من النظام على هالجهاز؟', 'خروج')) logout(); };
+  });
+}
+
+/* ---------- التنبيهات ---------- */
+const dueReviews = () => (db.decisions || []).filter(d => d.status === 'ساري' && (d.type === 'تأجيل') && (!d.reviewOn || d.reviewOn <= today()));
+function notes() {
+  if (!db.tasks) return [];
+  const N = S().notify || {}, seen = localStorage.getItem('ez_seen_' + me) || '', out = [];
+  const add = (fresh, icon, text, at, open) => out.push({ fresh, icon, text, at, open });
+  if (N.assigned !== false) (db.tasks || []).filter(t => t.owner === me && isOpen(t) && t.updatedBy && t.updatedBy !== me && (t.updatedAt || '') > seen)
+    .forEach(t => add(true, 'tasks', `<b>${esc(t.updatedBy)}</b> حدّث مهمة لك: ${esc(t.title)}`, t.updatedAt, () => taskModal(t.id)));
+  if (N.late !== false) myOpen().filter(t => tState(t) === 'late').forEach(t => add(true, 'alert', `مهمتك متأخرة: ${esc(t.title)} (موعدها ${esc(dShort(t.due))})`, t.due, () => taskModal(t.id)));
+  if (N.mention !== false) (db.tasks || []).forEach(t => (t.comments || []).filter(c => c.by !== me && (c.text || '').includes('@' + me) && (c.at || '') > seen)
+    .forEach(c => add(true, 'msg', `<b>${esc(c.by)}</b> ذكرك في «${esc(t.title)}»: ${esc(c.text.slice(0, 80))}`, c.at, () => taskModal(t.id))));
+  if (N.review !== false) (db.tasks || []).filter(t => t.status === 'قيد المراجعة' && (t.requestedBy === me || (isSuper() && !t.requestedBy)))
+    .forEach(t => add(true, 'eye', `تنتظر مراجعتك: ${esc(t.title)}`, t.updatedAt, () => taskModal(t.id)));
+  if (N.orders !== false) {
+    (db.decisions || []).filter(d => d.assignee === me && d.status === 'ساري' && d.createdBy !== me && (d.createdAt || '') > seen)
+      .forEach(d => add(true, 'orders', `<b>${esc(d.who)}</b> (${esc(d.type)}): ${esc(d.text.slice(0, 90))}`, d.createdAt, () => orderModal(d.id)));
+    if (canEdit()) dueReviews().forEach(d => add(true, 'history', `تأجيل يبي مراجعة: «${esc(d.text.slice(0, 70))}» (${esc(d.who)}${d.reviewOn ? '، موعدها ' + esc(dShort(d.reviewOn)) : '، بدون موعد'})`, d.reviewOn || d.date, () => orderModal(d.id)));
+  }
+  if (N.daily !== false && canEdit() && !(db.daily || []).some(r => r.member === me && r.date === today()) && new Date().getHours() >= 12)
+    add(true, 'edit', 'ما سجّلت إنجاز اليوم', today(), () => dailyModal());
+  return out.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+}
+function bellPop(anchor) {
+  const n = notes();
+  popOver(anchor, `<h4>التنبيهات ${n.length ? `(${n.length})` : ''}</h4>${n.length ? n.slice(0, 40).map((x, i) => `<div class="pi ${x.fresh ? 'new' : ''}" data-n="${i}">${ic(x.icon)}<div style="font-size:13.5px">${x.text}</div></div>`).join('') : '<div class="empty">ما فيه شي جديد</div>'}`, p => {
+    $$('[data-n]', p).forEach(e => e.onclick = () => { closePop(); n[+e.dataset.n].open(); });
+  });
+  localStorage.setItem('ez_seen_' + me, nowStamp());
+}
+
+/* ---------- البحث ---------- */
+function searchPop(inp) {
+  const s = inp.value.trim(); if (s.length < 2) return closePop();
+  const has = x => String(x || '').toLowerCase().includes(s.toLowerCase()), R = [];
+  (db.tasks || []).filter(t => has(t.title) || has(t.details) || has(t.id)).slice(0, 8).forEach(t => R.push([ic('tasks'), `${esc(t.title)} <span class="muted">· ${esc(t.id)} · ${esc(t.status)}</span>`, () => taskModal(t.id)]));
+  (db.decisions || []).filter(d => has(d.text) || has(d.topic) || has(d.who)).slice(0, 6).forEach(d => R.push([ic('orders'), `${esc(d.who)}: ${esc(d.text.slice(0, 80))} <span class="muted">· ${esc(d.date)}</span>`, () => orderModal(d.id)]));
+  (db.minutes || []).filter(m => has(m.title)).forEach(m => R.push([ic('minutes'), esc(m.title), () => go('minutes', { id: m.id })]));
+  (db.minutes || []).length && R.push([ic('search'), `ابحث عن «${esc(s)}» داخل المحاضر`, () => go('minutes', { id: (db.minutes[0] || {}).id, find: s })]);
+  (db.files || []).filter(f => has(f.name) || has(f.note)).slice(0, 5).forEach(f => R.push([ic('files'), esc(f.name), () => go('files', { s })]));
+  (db.members || []).filter(m => has(m.name) || has(m.role)).forEach(m => R.push([ic('user'), `${esc(m.name)} <span class="muted">· ${esc(m.role)}</span>`, () => go('tasks', { tab: 'all', owner: m.name })]));
+  const p = popOver(inp, `<h4>نتائج «${esc(s)}»</h4>${R.length ? R.map((r, i) => `<div class="pi" data-r="${i}">${r[0]}<div style="font-size:13.5px">${r[1]}</div></div>`).join('') : '<div class="empty">ما لقيت شي</div>'}`, p => {
+    $$('[data-r]', p).forEach(e => e.onclick = () => { closePop(); inp.value = ''; R[+e.dataset.r][2](); });
+  });
+  p.style.width = Math.max(380, inp.offsetWidth) + 'px';
+  inp.onkeydown = e => { if (e.key === 'Escape') { closePop(); inp.blur(); } if (e.key === 'Enter' && R[0]) { closePop(); inp.value = ''; R[0][2](); } };
+}
+
+/* ---------- الدخول والتجهيز والحسابات ---------- */
+const LOGO = `<img class="lg" src="assets/logo.png" alt="eazyBIM">`;
+function loginView(err, info) {
+  app(`<div class="login"><div class="box">${LOGO}
+    <div class="card"><h2>تسجيل الدخول</h2><div class="muted" style="margin:-8px 0 14px;font-size:13px">نظام إدارة فريق eazyBIM الداخلي</div>
+      ${info ? `<div class="pill green" style="margin-bottom:10px">${esc(info)}</div>` : ''}
+      <div class="field"><label class="l">اسم المستخدم</label><input id="lu" autocomplete="username" autocapitalize="none"></div>
+      <div class="field"><label class="l">كلمة المرور</label><input id="lp" type="password" autocomplete="current-password"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:700;margin-bottom:14px;cursor:pointer"><input type="checkbox" id="lr" style="width:auto" checked> تذكّر هالجهاز</label>
+      ${err ? `<div class="pill red" style="margin-bottom:12px;white-space:normal">${esc(err)}</div>` : ''}
+      <button class="btn" id="go" style="width:100%;justify-content:center;padding:11px">دخول</button>
+      <div class="hint" style="margin-top:12px;text-align:center">ما عندك حساب؟ اطلبه من المدير.</div></div></div></div>`);
+  const go_ = async () => {
+    const u = $('#lu').value, p = $('#lp').value; if (!u || !p) return;
+    $('#go').disabled = true; $('#go').textContent = 'يتحقق…';
+    try { await login(u, p, $('#lr').checked); await boot(); }
+    catch (e) { loginView(e.status ? errMsg(e) : e.message); }
+  };
+  $('#go').onclick = go_; $('#lp').onkeydown = e => { if (e.key === 'Enter') go_(); };
+  $('#lu').focus();
+}
+function setupView(err) {
+  app(`<div class="login"><div class="box" style="width:min(560px,100%)">${LOGO}
+    <div class="card"><h2>تجهيز النظام (مرة وحدة، للمدير بس)</h2>
+      <div class="steps"><b>مفتاح GitHub (دقيقة):</b><ol>
+        <li>افتح <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">صفحة المفتاح الجديد</a> وأنت داخل بحساب <b>${CFG.owner}</b>.</li>
+        <li>Token name: <b>نظام الفريق</b> · Expiration: <b>1 year</b>.</li>
+        <li>Repository access: <b>Only select repositories</b>: <b>${CFG.repo}</b> و<b>${AUTH.repo}</b>.</li>
+        <li>Permissions → Repository permissions → <b>Contents: Read and write</b>، ثم <b>Generate token</b>.</li>
+        <li>انسخه وحطه تحت. يتشفّر وما يطلع لأحد.</li></ol></div>
+      <div class="field"><label class="l">مفتاح GitHub</label><input id="st" type="password" dir="ltr" placeholder="github_pat_…" autocomplete="off"></div>
+      <button class="btn ghost" id="chk">تحقّق من المفتاح</button>
+      <div id="s2" hidden style="margin-top:14px">
+        <div class="field"><label class="l">أنت مين؟</label><select id="sm"></select></div>
+        <div class="g2"><div class="field"><label class="l">اسم المستخدم حقك</label><input id="su" autocapitalize="none"></div>
+        <div class="field"><label class="l">كلمة المرور</label><input id="sp" type="password"><div class="hint">8 أحرف أو أكثر، فيها أرقام وحروف.</div></div></div>
+        <button class="btn" id="mk" style="width:100%;justify-content:center">جهّز النظام</button></div>
+      ${err ? `<div class="pill red" style="margin-top:10px;white-space:normal">${esc(err)}</div>` : ''}</div></div></div>`);
+  $('#chk').onclick = async () => {
+    GH.token = $('#st').value.trim(); if (!GH.token) return;
+    try {
+      const d = await GH.get('data/members.json'); if (!d.text) throw Object.assign(new Error(), { status: 404 }); db.members = JSON.parse(d.text);
+      await GH.api(`/repos/${AUTH.owner}/${AUTH.repo}`);
+      $('#sm').innerHTML = db.members.map(m => `<option value="${esc(m.id)}">${esc(m.name)} · ${esc(m.role)}</option>`).join('');
+      $('#s2').hidden = false; $('#chk').textContent = '✓ المفتاح شغّال'; $('#chk').disabled = true;
+    } catch (e) { setupView(e.status === 401 ? 'المفتاح غلط أو انتهى' : e.status === 404 ? `المفتاح ما يوصل للمستودعين (${CFG.repo} و${AUTH.repo})` : errMsg(e)); }
+  };
+  $('#mk').onclick = async () => {
+    const u = $('#su').value, pw = $('#sp').value, mid = $('#sm').value;
+    if (!u.trim()) return toast('اكتب اسم مستخدم', true);
+    if (!pwOk(pw)) return toast('كلمة المرور: 8 أحرف أو أكثر، فيها أرقام وحروف', true);
+    $('#mk').disabled = true;
+    try {
+      if (await authGet('t.json')) throw new Error('النظام متجهّز من قبل. ادخل من صفحة الدخول.');
+      const K = crypto.getRandomValues(new Uint8Array(32)), k = bytesB64(K), m = db.members.find(x => x.id === mid);
+      await authPut('t.json', { v: 1, ...(await seal(await rawKey(K), { token: GH.token })) }, undefined, 'تجهيز النظام');
+      await authPut(await uPath(u), await userBlob(pw, { k, member: m.name, u: normU(u) }), undefined, 'حساب جديد');
+      saveSession({ token: GH.token, k, me: m.name, u: normU(u) }, true);
+      await mutate('members', arr => { const x = arr.find(a => a.id === mid); x.username = normU(u); x.access = 'super'; }, 'جهّز النظام وسوّى حسابه');
+      await boot();
+    } catch (e) { setupView(e.message); }
+  };
+}
+async function accountFor(m, mode) {
+  if (DEMO) return toast('في وضع التجربة ما فيه حسابات');
+  if (mode === 'off') {
+    if (!await confirmBox(`توقف حساب ${esc(m.name)}؟ ما يقدر يدخل بعدها لين تسوي له حساب جديد.`, 'إيقاف')) return;
+    return act(async () => {
+      const p = await uPath(m.username), f = await authGet(p); if (f) await authDel(p, f.sha, 'إيقاف حساب');
+      await mutate('members', arr => { arr.find(a => a.id === m.id).username = ''; }, `أوقف حساب ${m.name}`);
+    }, 'انوقف الحساب');
+  }
+  const F = [[{ k: 'u', l: 'اسم المستخدم', req: 1, h: mode === 'reset' ? 'نفس اسمه، أو غيّره.' : 'بالإنجليزي أو العربي، مثل: osama' }, { k: 'p', l: 'كلمة المرور', req: 1, h: 'مولّدة قوية، يقدر يغيّرها من «حسابي».' }]];
+  modal(`<h2>${ic('user')} ${mode === 'reset' ? 'كلمة مرور جديدة' : 'حساب جديد'} · ${esc(m.name)}</h2>${form(F, { u: m.username || '', p: genPw() })}
+    <div class="acts"><button class="btn" id="sv">${mode === 'reset' ? 'حفظ' : 'سوِّ الحساب'}</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
+    $('#cx').onclick = close;
+    $('#sv').onclick = async () => {
+      const { u, p } = readForm(F);
+      if (!u) return toast('اكتب اسم المستخدم', true); if (!pwOk(p)) return toast('كلمة المرور: 8 أحرف أو أكثر، فيها أرقام وحروف', true);
+      $('#sv').disabled = true;
+      try {
+        const np = await uPath(u), ex = await authGet(np), own = m.username && normU(u) === m.username;
+        if (ex && !own) throw new Error('اسم المستخدم مأخوذ');
+        await authPut(np, await userBlob(p, { k: SES.k, member: m.name, u: normU(u) }), ex ? ex.sha : undefined, mode === 'reset' ? 'كلمة مرور جديدة' : 'حساب جديد');
+        if (m.username && !own) { const op = await uPath(m.username), of = await authGet(op); if (of) await authDel(op, of.sha, 'تغيير اسم مستخدم'); }
+        await mutate('members', arr => { arr.find(a => a.id === m.id).username = normU(u); }, `${mode === 'reset' ? 'جدّد كلمة مرور' : 'سوّى حساب'} ${m.name}`);
+        close();
+        const msg = `هلا ${m.name}،\nهذا دخولك لنظام فريق eazyBIM:\n${location.origin + location.pathname}\nاسم المستخدم: ${normU(u)}\nكلمة المرور: ${p}\nبعد ما تدخل تقدر تغيّرها من «حسابي».`;
+        modal(`<h2>${ic('check')} جاهز. أرسله لـ${esc(m.name)}</h2><textarea id="cp" style="min-height:150px">${esc(msg)}</textarea>
+          <div class="hint">كلمة المرور ما تنحفظ عندنا ولا تطلع مرة ثانية. انسخها الحين، وأرسلها له بالخاص.</div>
+          <div class="acts"><button class="btn" id="cpy">نسخ</button><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">واتساب</a><span class="sp"></span><button class="btn ghost" id="cx">تم</button></div>`, c2 => {
+          $('#cx').onclick = () => { c2(); render(); };
+          $('#cpy').onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('انسخ'); } catch { $('#cp').select(); } };
+        });
+      } catch (e) { $('#sv').disabled = false; toast(e.status ? errMsg(e) : e.message, true); }
+    };
+  });
+}
+function renewToken() {
+  if (DEMO) return toast('في وضع التجربة ما فيه مفتاح');
+  modal(`<h2>${ic('shield')} تجديد مفتاح GitHub</h2><div class="hint" style="margin-bottom:10px">لما المفتاح ينتهي أو تبي تبدّله: سوِّ مفتاح جديد بنفس الطريقة (المستودعين ${CFG.repo} و${AUTH.repo}، Contents: Read and write) وحطه هنا. الحسابات تبقى زي ما هي.</div>
+    <div class="field"><label class="l">المفتاح الجديد</label><input id="nt" type="password" dir="ltr" autocomplete="off"></div>
+    <div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
+    $('#cx').onclick = close;
+    $('#sv').onclick = async () => {
+      const t = $('#nt').value.trim(); if (!t) return;
+      const old = GH.token; GH.token = t;
+      try {
+        await GH.get('data/settings.json'); const f = await authGet('t.json');
+        await authPut('t.json', { v: 1, ...(await seal(await rawKey(b64Bytes(SES.k)), { token: t })) }, f.sha, 'تجديد المفتاح');
+        saveSession({ ...SES, token: t }, !!localStorage.getItem('ez_s')); close(); toast('انحفظ المفتاح الجديد');
+      } catch (e) { GH.token = old; toast(e.status === 401 ? 'المفتاح الجديد غلط' : errMsg(e), true); }
+    };
+  });
+}
+function myAccount() {
+  if (DEMO) return modal(`<h2>${ic('user')} حسابي (تجربة)</h2><p>في وضع التجربة تقدر تبدّل الشخص عشان تشوف صلاحياته.</p><div class="acts"><button class="btn" id="sw">بدّل الشخص</button><button class="btn ghost" id="cx">إغلاق</button></div>`, c => { $('#cx').onclick = c; $('#sw').onclick = () => { c(); localStorage.removeItem('ez_demo_me'); me = ''; render(); }; });
+  modal(`<h2>${av(me, 34)} حسابي · ${esc(me)}</h2>
+    <div class="field"><label class="l">كلمة المرور الحالية</label><input id="a0" type="password" autocomplete="current-password"></div>
+    <div class="g2"><div class="field"><label class="l">اسم المستخدم</label><input id="a1" value="${esc(SES.u)}" autocapitalize="none"></div>
+    <div class="field"><label class="l">كلمة مرور جديدة</label><input id="a2" type="password" autocomplete="new-password" placeholder="خلّها فاضية لو ما تبي تغيّرها"><div class="hint">8 أحرف أو أكثر، فيها أرقام وحروف.</div></div></div>
+    <div class="acts"><button class="btn" id="sv">حفظ</button><span class="sp"></span><button class="btn ghost" id="out">${ic('logout', 'sm')} خروج من هالجهاز</button><button class="btn ghost" id="cx">إغلاق</button></div>`, close => {
+    $('#cx').onclick = close; $('#out').onclick = logout;
+    $('#sv').onclick = async () => {
+      const cur = $('#a0').value, nu = normU($('#a1').value), np = $('#a2').value;
+      if (!nu) return toast('اكتب اسم المستخدم', true); if (np && !pwOk(np)) return toast('كلمة المرور: 8 أحرف أو أكثر، فيها أرقام وحروف', true);
+      $('#sv').disabled = true;
+      try {
+        const op = await uPath(SES.u), of = await authGet(op); if (!of) throw new Error('حسابك موقوف');
+        let p; try { p = await openUser(of.data, cur); } catch { throw new Error('كلمة المرور الحالية غلط'); }
+        const pw = np || cur, path = await uPath(nu);
+        if (nu !== SES.u && await authGet(path)) throw new Error('اسم المستخدم مأخوذ');
+        await authPut(path, await userBlob(pw, { ...p, u: nu }), nu === SES.u ? of.sha : undefined, 'تحديث حساب');
+        if (nu !== SES.u) { await authDel(op, of.sha, 'تغيير اسم مستخدم'); await mutate('members', arr => { const x = arr.find(a => a.name === me); if (x) x.username = nu; }, 'غيّر اسم المستخدم حقه'); }
+        saveSession({ ...SES, u: nu }, !!localStorage.getItem('ez_s')); close(); toast('انحفظ حسابك');
+      } catch (e) { $('#sv').disabled = false; toast(e.status ? errMsg(e) : e.message, true); }
+    };
+  });
+}
+function pickMe() {
+  app(`<div class="login"><div class="box" style="width:min(620px,100%)">${LOGO}<div class="card"><h2>مين أنت؟ (وضع التجربة)</h2>
+    <div class="people" style="grid-template-columns:1fr 1fr;gap:10px">${db.members.map(m => `<div class="mem" data-me="${esc(m.name)}" style="cursor:pointer;display:flex;gap:10px;align-items:center;text-align:right">${av(m.name, 40)}<div><b>${esc(m.name)}</b><small style="min-height:0">${esc(m.role)} · ${esc(ACCESS[m.access] || 'مشاهد')}</small></div></div>`).join('')}</div></div></div></div>`);
+  $$('[data-me]').forEach(e => e.onclick = () => { me = e.dataset.me; localStorage.setItem('ez_demo_me', me); parseRoute(); render(); });
+}

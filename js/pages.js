@@ -1,0 +1,597 @@
+/* نظام فريق eazyBIM: الصفحات */
+'use strict';
+
+/* ---------- عناصر مشتركة ---------- */
+let cdT;
+const cdHTML = () => `<div class="cd"><div><b id="cdD">0</b><small>يوم</small></div><div><b id="cdH">0</b><small>ساعة</small></div><div><b id="cdM">0</b><small>دقيقة</small></div><div><b id="cdS">0</b><small>ثانية</small></div></div>`;
+function cdStart() {
+  clearInterval(cdT); const tgt = new Date((S().launchDate || '2026-12-20') + 'T00:00');
+  const tick = () => {
+    if (!$('#cdD')) return clearInterval(cdT);
+    let s = Math.max(0, Math.floor((tgt - new Date()) / 1000));
+    $('#cdD').textContent = Math.floor(s / 86400); s %= 86400; $('#cdH').textContent = pad(Math.floor(s / 3600)); s %= 3600;
+    $('#cdM').textContent = pad(Math.floor(s / 60)); $('#cdS').textContent = pad(s % 60);
+  };
+  tick(); cdT = setInterval(tick, 1000);
+}
+function launchCard() {
+  const ld = S().launchDate || '2026-12-20', cur = (S().phases || []).filter(p => p.start <= today() && p.end >= today());
+  return `<div class="card launch"><div class="ch">${ic('launch', 'ic')} العد التنازلي لإطلاق المنصة<span class="sp"></span>${S().launchConfirmed ? '<span class="pill green">التاريخ مؤكد</span>' : '<span class="pill amber">التاريخ غير مؤكد</span>'}</div>
+    ${cdHTML()}<div class="when">${ic('cal', 'sm')} موعد الإطلاق: ${esc(longDay(ld))}</div>
+    ${cur.length ? `<div class="when" style="margin-top:6px;font-weight:600">${ic('layers', 'sm')} الحين: ${cur.map(p => esc(p.name)).join('، ')}</div>` : ''}</div>`;
+}
+function gantt() {
+  const P = S().phases || [], ld = S().launchDate || '2026-12-20';
+  if (!P.length) return `<div class="empty">ما فيه مراحل. ${isSuper() ? '<a data-go="settings?tab=phases">أضفها من الإعدادات</a>' : ''}</div>`;
+  let a = P.reduce((m, p) => p.start < m ? p.start : m, P[0].start), b = P.reduce((m, p) => p.end > m ? p.end : m, ld);
+  if (dayDiff(b, a) > 40) a = addDays(b, -40);
+  const n = dayDiff(b, a) + 1, pos = d => Math.max(0, Math.min(100, dayDiff(d, a) / n * 100)), w = 100 / n;
+  const days = [...Array(n)].map((_, i) => { const d = addDays(a, i); return `<span class="${d === today() ? 'today' : d === ld ? 'ld' : ''}" title="${esc(longDay(d))}">${+d.slice(8)}</span>`; }).join('');
+  const rows = P.map(p => { const pr = phaseProgress(p), s = pos(p.start), e = Math.min(100, pos(p.end) + w);
+    return `<div class="row"><div class="gb" style="inset-inline-start:${s}%;width:${Math.max(e - s, w)}%;background:${esc(p.color || '#1565D8')}" title="${esc(p.name)} · ${esc(dShort(p.start))} ← ${esc(dShort(p.end))} · ${pr.pct}%${pr.byTime ? ' (حسب الوقت)' : ` (${pr.done}/${pr.n})`}"><em style="inset-inline-start:0;inset-inline-end:${100 - pr.pct}%"></em><span>${pr.pct}%</span></div></div>`; }).join('');
+  const tl = today() >= a && today() <= b ? `<div class="vl t" style="inset-inline-start:${pos(today()) + w / 2}%"></div>` : '';
+  return `<div class="gantt"><div class="gg"><div class="gl"><div style="height:42px"></div>${P.map(p => `<div><i style="background:${esc(p.color)}"></i>${esc(p.name)}</div>`).join('')}<div style="height:30px"></div></div>
+    <div class="gr"><div class="days" style="grid-template-columns:repeat(${n},1fr)">${days}</div>${rows}<div class="row" style="height:30px"></div>${tl}
+    <div class="vl l" style="inset-inline-start:${pos(ld) + w / 2}%"></div><div class="lt" style="inset-inline-start:${pos(ld) + w / 2}%;${pos(ld) > 80 ? 'transform:translateX(100%)' : pos(ld) < 10 ? 'transform:none' : ''}">🚀 الإطلاق ${esc(dShort(ld))}</div></div></div></div>
+    <div class="legend" style="margin-top:8px"><span>${AR_MON[+a.slice(5, 7) - 1]} ${a.slice(0, 4)}</span><span>· الشريط الفاتح = المنجز من المرحلة</span><span style="color:var(--blue)">▮ اليوم</span><span style="color:var(--red)">▮ يوم الإطلاق</span></div>`;
+}
+const taskTable = (list, empty = 'ما فيه مهام هنا') => list.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th></th><th>المهمة</th><th>المسؤول</th><th>الأولوية</th><th>الموعد النهائي</th><th>الحالة</th></tr></thead><tbody>${list.map(taskRow).join('')}</tbody></table></div>` : `<div class="empty">${empty}</div>`;
+function taskRow(t) {
+  const done = t.status === 'مكتملة';
+  return `<tr class="rw ${isClosed(t) ? 'done' : ''}" data-task="${t.id}">
+    <td style="width:34px">${canEdit() ? `<span class="cb ${done ? 'on' : ''}" data-done="${t.id}" title="${done ? 'رجّعها مفتوحة' : 'خلصت'}">${done ? ic('check', 'sm') : ''}</span>` : ''}</td>
+    <td style="min-width:260px"><div class="tt">${esc(t.title)}</div><div class="muted" style="font-size:12px">${t.id}${t.type ? ' · ' + esc(t.type) : ''}${t.section ? ' · ' + esc(t.section) : ''}${(t.comments || []).length ? ` · ${ic('msg', 'sm')} ${t.comments.length}` : ''}${(t.checklist || []).length ? ` · ☑ ${t.checklist.filter(c => c.done).length}/${t.checklist.length}` : ''}</div></td>
+    <td>${ownerCell(t.owner)}</td><td>${priFlag(t.priority)}</td><td>${dueCell(t)}</td><td>${stPill(t.status)}</td></tr>`;
+}
+const OT_CLASS = { 'قرار': '', 'أمر/توجيه': 'navy', 'ملاحظة': 'amber', 'تنفيذ': 'green', 'مناقشة': 'violet', 'تأجيل': 'orange', 'إلغاء': 'red', 'موافقة': 'green', 'رفض': 'red' };
+const otPill = t => `<span class="pill ${OT_CLASS[t] ?? 'grey'}">${esc(t)}</span>`;
+const roleOf = n => { const m = (db.members || []).find(x => x.name === n); return m ? m.role : ''; };
+const ordersSorted = () => (db.decisions || []).slice().sort((a, b) => (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')));
+function feedItem(d) {
+  return `<div class="fi" data-ord="${d.id}">${av(d.who)}<div class="b"><div class="h"><span class="nm">${esc(d.who)}</span>${roleOf(d.who) ? `<span class="rl">(${esc(roleOf(d.who))})</span>` : ''}${otPill(d.type)}<span class="tm">${esc(nice(d.date))}${d.createdAt ? ' · ' + esc(stamp(d.createdAt).split('·')[1] || '') : ''}</span></div>
+    <div class="t">${esc(d.text)}</div>${d.assignee ? `<div class="muted" style="font-size:12px">← ${esc(d.assignee)}</div>` : ''}</div></div>`;
+}
+
+/* ---------- لوحة التحكم ---------- */
+function pHome() {
+  const T = (db.tasks || []).filter(t => t.status !== 'ملغاة' && t.status !== 'مقترحة');
+  const done = T.filter(t => t.status === 'مكتملة').length, prog = T.filter(t => ['قيد التنفيذ', 'قيد المراجعة', 'بانتظار رد'].includes(t.status)).length, late = lateTasks().length;
+  const mine = myOpen().length, pct = overallProgress(), act = db.members.filter(m => activeToday(m.name)).length;
+  const tab = q.ht || 'cur', L = homeTabs(), list = L[tab].list;
+  return `${ph('home', `أهلًا ${esc(me)} 👋`, `${esc(longDay(today()))} · ${mine ? `عندك ${mine} مهمة مفتوحة` : 'ما عندك مهام مفتوحة'}`, canEdit() ? `<button class="btn" id="addT">${ic('plus')} إضافة مهمة</button>` : '')}
+  <div class="dash">
+    <div class="c5">${launchCard()}</div>
+    <div class="card c7"><div class="ch">${ic('team', 'ic')} فريق العمل<span class="sp"></span><span class="muted" style="font-size:12.5px;font-weight:700">${act} نشط اليوم</span></div>
+      <div class="team-strip">${db.members.map(m => `<div class="mem" ${canEdit() ? `data-go="tasks?tab=all&owner=${encodeURIComponent(m.name)}" style="cursor:pointer"` : ''} title="${activeToday(m.name) ? 'نشط اليوم' : 'ما له نشاط اليوم'}"><span class="on ${activeToday(m.name) ? 'yes' : ''}"></span>${av(m.name)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></div>`).join('')}</div>
+      <div style="margin-top:16px"><div style="display:flex;justify-content:space-between;font-weight:800;color:var(--navy);margin-bottom:6px"><span>تقدّم المشروع العام</span><span class="muted" style="font-size:12px;font-weight:700">المهام وخطة الإطلاق</span></div>
+      <div class="prog"><span class="pc">${pct}%</span><div class="bar"><i style="width:${pct}%"></i></div></div></div></div>
+    <div class="card kpi blue c3">${'<div class="k">' + ic('layers', 'lg') + '</div>'}<div><div class="n">${T.length}</div><div class="l">إجمالي المهام</div></div></div>
+    <div class="card kpi green c3"><div class="k">${ic('check', 'lg')}</div><div><div class="n">${done}</div><div class="l">مكتملة <span class="muted">(${T.length ? Math.round(done / T.length * 100) : 0}%)</span></div></div></div>
+    <div class="card kpi teal c3"><div class="k">${ic('loader', 'lg')}</div><div><div class="n">${prog}</div><div class="l">قيد التنفيذ والمراجعة</div></div></div>
+    <div class="card kpi red c3" ${canEdit() ? 'data-go="tasks?tab=late" style="cursor:pointer"' : ''}><div class="k">${ic('alert', 'lg')}</div><div><div class="n">${late}</div><div class="l">المهام المتأخرة</div></div></div>
+    <div class="card c8"><div class="ch">${ic('tasks', 'ic')} المهام والأولويات<span class="sp"></span>${canEdit() ? `<a class="btn ghost sm" data-go="tasks?tab=${L[tab].go}">عرض الكل (${list.length})</a>` : ''}</div>
+      <div class="tabs" id="htabs">${Object.entries(L).map(([k, v]) => `<button data-ht="${k}" class="${tab === k ? 'on' : ''}">${v.l}<span class="c">${v.list.length}</span></button>`).join('')}</div>
+      ${tab === 'ph' ? phaseList() : taskTable(sortTasks(list).slice(0, 8), L[tab].empty)}</div>
+    <div class="card c4"><div class="ch">${ic('orders', 'ic')} سجل الأوامر والقرارات<span class="sp"></span>${dueReviews().length ? `<span class="pill amber">${dueReviews().length} تحتاج مراجعة</span>` : ''}</div>
+      <div class="feed">${ordersSorted().slice(0, 6).map(feedItem).join('') || '<div class="empty">ما فيه أوامر مسجّلة</div>'}</div>
+      ${canEdit() ? `<a class="btn soft sm" style="width:100%;justify-content:center;margin-top:10px" data-go="orders">عرض السجل الكامل</a>` : ''}</div>
+    <div class="card c12"><div class="ch">${ic('cal', 'ic')} الخطة الزمنية للمشروع<span class="sp"></span>${canEdit() ? `<a class="btn ghost sm" data-go="launch">خطة الإطلاق</a>` : ''}</div>${gantt()}</div>
+  </div>`;
+}
+function homeTabs() {
+  const all = db.tasks || [];
+  return {
+    cur: { l: 'المهام الحالية', go: 'cur', list: all.filter(t => isOpen(t) && t.status !== 'مؤجلة'), empty: 'ما فيه مهام مفتوحة' },
+    pri: { l: 'الأولويات', go: 'pri', list: all.filter(t => isOpen(t) && priRank(t.priority) <= 1), empty: 'ما فيه مهام عاجلة أو مرتفعة' },
+    back: { l: 'قائمة العمل (Backlog)', go: 'back', list: all.filter(backlog), empty: 'قائمة العمل فاضية' },
+    ph: { l: 'المراحل', go: 'all', list: S().phases || [] },
+  };
+}
+const backlog = t => t.status === 'مقترحة' || t.status === 'مؤجلة' || (t.status === 'لم تبدأ' && !t.owner && !t.due);
+function phaseList() {
+  return (S().phases || []).map(p => { const pr = phaseProgress(p); return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;gap:10px;align-items:center;font-weight:800"><i style="width:10px;height:10px;border-radius:50%;background:${esc(p.color)}"></i>${esc(p.name)}<span class="sp" style="flex:1"></span><span class="muted" style="font-size:12.5px">${esc(dShort(p.start))} ← ${esc(dShort(p.end))}</span><b>${pr.pct}%</b></div><div class="bar" style="margin-top:6px;height:8px"><i style="width:${pr.pct}%;background:${esc(p.color)}"></i></div></div>`; }).join('') || '<div class="empty">ما فيه مراحل</div>';
+}
+pHome.bind = () => {
+  cdStart();
+  $$('[data-ht]').forEach(b => b.onclick = () => setQ({ ht: b.dataset.ht }));
+  const a = $('#addT'); if (a) a.onclick = () => taskModal();
+};
+
+/* ---------- المهام ---------- */
+const TTABS = {
+  cur: ['الحالية', t => isOpen(t) && t.status !== 'مؤجلة'],
+  mine: ['مهامي', t => t.owner === me && !isClosed(t)],
+  late: ['المتأخرة', t => isOpen(t) && tState(t) === 'late'],
+  pri: ['الأولويات', t => isOpen(t) && priRank(t.priority) <= 1],
+  review: ['قيد المراجعة', t => t.status === 'قيد المراجعة'],
+  back: ['قائمة العمل (Backlog)', backlog],
+  done: ['المكتملة', t => t.status === 'مكتملة'],
+  all: ['الكل', () => true],
+};
+function filteredTasks() {
+  const f = TTABS[q.tab || 'cur'] ? TTABS[q.tab || 'cur'][1] : TTABS.cur[1], s = (q.s || '').toLowerCase();
+  return (db.tasks || []).filter(f).filter(t => (!q.owner || (q.owner === '—' ? !t.owner : t.owner === q.owner)) && (!q.pri || t.priority === q.pri) && (!q.type || t.type === q.type)
+    && (!q.phase || t.phase === q.phase) && (!q.team || t.team === q.team) && (!q.st || t.status === q.st) && (!q.bl || t.beforeLaunch) && (!s || (t.title + ' ' + (t.details || '') + ' ' + t.id + ' ' + (t.section || '')).toLowerCase().includes(s)));
+}
+function pTasks() {
+  const tab = q.tab || 'cur', list = q.tab === 'done' ? filteredTasks().sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || '')) : sortTasks(filteredTasks()), board = q.view === 'board';
+  const noOwner = (db.tasks || []).filter(t => isOpen(t) && !t.owner).length;
+  return `${ph('tasks', 'المهام والأولويات', 'كل مهمة لها مسؤول واحد وأولوية وموعد نهائي', `<button class="btn" id="addT">${ic('plus')} مهمة جديدة</button>`)}
+  ${noOwner ? `<div class="lockbar">${ic('alert')} فيه ${noOwner} مهمة مفتوحة بدون مسؤول. <a data-go="tasks?tab=all&owner=—&st=لم تبدأ">وزّعها</a></div>` : ''}
+  <div class="card">
+    <div class="tabs">${Object.entries(TTABS).map(([k, v]) => `<button data-tt="${k}" class="${tab === k ? 'on' : ''}">${v[0]}<span class="c">${(db.tasks || []).filter(v[1]).length}</span></button>`).join('')}</div>
+    <div class="chips"><input type="search" id="ts" placeholder="ابحث برقم أو كلمة…" value="${esc(q.s || '')}">
+      <select data-f="owner">${opts([...names(), ['—', 'بدون مسؤول']], q.owner, 'كل المسؤولين')}</select>
+      <select data-f="pri">${opts(PRIS().map(p => p.name), q.pri, 'كل الأولويات')}</select>
+      <select data-f="type">${opts(S().types || [], q.type, 'كل الأنواع')}</select>
+      <select data-f="phase">${opts((S().phases || []).map(p => [p.id, p.name]), q.phase, 'كل المراحل')}</select>
+      <select data-f="st">${opts(TSTAT, q.st, 'كل الحالات')}</select>
+      <span style="flex:1"></span>
+      <button class="btn ${board ? 'ghost' : 'soft'} sm" data-v="">${ic('list', 'sm')} قائمة</button><button class="btn ${board ? 'soft' : 'ghost'} sm" data-v="board">${ic('board', 'sm')} لوحة</button></div>
+    <div class="muted" style="font-size:12.5px;margin-bottom:8px">${list.length} مهمة${Object.keys(q).some(k => !['tab', 'view'].includes(k)) ? ` · <a id="clr">امسح الفلاتر</a>` : ''}</div>
+    ${board ? taskBoard(list) : taskTable(list, 'ما فيه مهام تطابق')}
+  </div>`;
+}
+function taskBoard(list) {
+  const cols = ['مقترحة', 'لم تبدأ', 'قيد التنفيذ', 'قيد المراجعة', 'بانتظار رد', 'مؤجلة', 'مكتملة'].filter(s => s !== 'مقترحة' || list.some(t => t.status === s));
+  return `<div class="board" style="grid-template-columns:repeat(${cols.length},minmax(230px,1fr))">${cols.map(s => { const L = list.filter(t => t.status === s), show = s === 'مكتملة' ? L.slice(0, 15) : L;
+    return `<div class="col" data-col="${esc(s)}"><h3><span>${stPill(s)}</span><span class="muted">${L.length}</span></h3>${show.map(t => `<div class="tc ${tState(t) === 'late' ? 'late' : ''}" data-task="${t.id}" draggable="${canEdit()}" data-id="${t.id}"><div class="tt">${esc(t.title.length > 110 ? t.title.slice(0, 110) + '…' : t.title)}</div><div class="m">${priFlag(t.priority)}${t.due ? dueCell(t) : ''}<span class="sp" style="flex:1"></span>${t.owner ? av(t.owner, 24) : '<span class="muted" style="font-size:11.5px">بدون</span>'}</div></div>`).join('')}${L.length > show.length ? `<div class="muted" style="font-size:12px;text-align:center">+${L.length - show.length}</div>` : ''}</div>`; }).join('')}</div>`;
+}
+pTasks.bind = () => {
+  $('#addT').onclick = () => taskModal(null, q.phase ? { phase: q.phase } : {});
+  $$('[data-tt]').forEach(b => b.onclick = () => setQ({ tab: b.dataset.tt }));
+  $$('[data-f]').forEach(s => s.onchange = () => setQ({ [s.dataset.f]: s.value }));
+  $$('[data-v]').forEach(b => b.onclick = () => setQ({ view: b.dataset.v }));
+  const c = $('#clr'); if (c) c.onclick = () => { q = { tab: q.tab, view: q.view }; setQ({}); };
+  const ts = $('#ts'); let h; ts.oninput = () => { clearTimeout(h); h = setTimeout(() => { pTasks.focus = true; setQ({ s: ts.value }); }, 280); };
+  if (pTasks.focus) { ts.focus(); ts.setSelectionRange(ts.value.length, ts.value.length); pTasks.focus = false; }
+  $$('.tc[draggable=true]').forEach(c => c.ondragstart = e => e.dataTransfer.setData('text', c.dataset.id));
+  $$('[data-col]').forEach(col => { col.ondragover = e => e.preventDefault(); col.ondrop = e => { e.preventDefault(); const id = e.dataTransfer.getData('text'); if (id) quickStatus(id, col.dataset.col); }; });
+};
+
+/* قواعد المهام (من الإعدادات) */
+function checkTask(o, t0) {
+  const R = S().rules || {}, active = !['مقترحة', 'مكتملة', 'ملغاة', 'مؤجلة'].includes(o.status);
+  if (!o.title) throw new Error('اكتب عنوان المهمة');
+  if (R.requireOwner && !['مقترحة', 'ملغاة'].includes(o.status) && !o.owner) throw new Error('حدّد المسؤول (قاعدة: لكل مهمة مسؤول واحد)');
+  if (active && !o.due) { if (R.autoDueFromSla) { o.due = addDays(today(), priOf(o.priority).sla || 7); toast(`الموعد انحط تلقائي حسب الأولوية: ${dShort(o.due)}`); } else if (R.requireDue) throw new Error('حدّد الموعد النهائي'); }
+  if (o.status === 'مؤجلة' && R.postponeNeedsReview && !o.reviewOn) throw new Error('المهمة المؤجلة لازم لها موعد مراجعة، عشان ما تضيع');
+  if (o.status === 'مكتملة' && (!t0 || t0.status !== 'مكتملة')) {
+    if (R.noteToClose && !o.result) throw new Error('اكتب المخرجات قبل ما تقفلها (قاعدة: لا إغلاق بدون مخرجات)');
+    if (R.reviewBeforeDone && !isSuper() && !(t0 && t0.requestedBy === me)) { o.status = 'قيد المراجعة'; toast('راحت للمراجعة: اللي طلبها أو المدير يعتمد إكمالها'); }
+  }
+  return o;
+}
+async function saveTask(id, o) {
+  return mutate('tasks', arr => {
+    let t = id ? arr.find(x => x.id === id) : null;
+    if (!t) { t = { id: nextId(arr, 'T'), createdAt: nowStamp(), createdBy: me, checklist: [], comments: [] }; arr.push(t); }
+    const wasDone = t.status === 'مكتملة';
+    Object.assign(t, o, { updatedBy: me, updatedAt: nowStamp() });
+    if (t.status === 'مكتملة' && !wasDone) t.doneAt = today(); if (t.status !== 'مكتملة') t.doneAt = '';
+    return t.id;
+  }, id ? `عدّل ${id}${o.status ? ' (' + o.status + ')' : ''}` : `أضاف مهمة: ${o.title.slice(0, 50)}`);
+}
+async function quickStatus(id, status) {
+  const t = db.tasks.find(x => x.id === id); if (!t || t.status === status) return;
+  try { const o = checkTask({ ...t, status }, t); await act(() => saveTask(id, { status: o.status, due: o.due }), 'انحفظ'); }
+  catch (e) { toast(e.message, true); taskModal(id, { status }); }
+}
+const quickDone = id => { const t = db.tasks.find(x => x.id === id); quickStatus(id, t.status === 'مكتملة' ? 'قيد التنفيذ' : 'مكتملة'); };
+
+function taskModal(id, preset = {}) {
+  const t = id ? db.tasks.find(x => x.id === id) : null, ro = !canEdit();
+  if (id && !t) return toast('المهمة ما لقيتها', true);
+  const v = { priority: 'متوسط', status: 'لم تبدأ', type: (S().types || [])[0], team: meM().team, requestedBy: me, ...(t || {}), ...preset };
+  const F = [
+    [{ k: 'title', l: 'المهمة', req: 1, t: 'area', rows: 2 }],
+    [{ k: 'owner', l: 'المسؤول', t: 'sel', o: names(), req: (S().rules || {}).requireOwner }, { k: 'priority', l: 'الأولوية', t: 'sel', o: PRIS().map(p => [p.name, `${p.name} (خلال ${p.sla} يوم)`]), blank: false }, { k: 'due', l: 'الموعد النهائي', t: 'date', h: (S().rules || {}).autoDueFromSla ? 'لو تركته فاضي ينحط حسب الأولوية' : '' }],
+    [{ k: 'status', l: 'الحالة', t: 'sel', o: TSTAT, blank: false }, { k: 'type', l: 'النوع', t: 'sel', o: S().types || [] }, { k: 'phase', l: 'المرحلة', t: 'sel', o: (S().phases || []).map(p => [p.id, p.name]) }],
+    [{ k: 'requestedBy', l: 'مين طلبها', t: 'sel', o: names() }, { k: 'team', l: 'الفريق', t: 'sel', o: S().teams || [] }, { k: 'section', l: 'القسم', list: S().sections || [] }],
+    [{ k: 'reviewOn', l: 'موعد مراجعة التأجيل', t: 'date' }, { k: 'decision', l: 'مرتبطة بأمر/قرار', t: 'sel', o: ordersSorted().map(d => [d.id, `${d.id} · ${d.who}: ${d.text.slice(0, 45)}`]) }, { k: 'beforeLaunch', l: 'لازم تخلص قبل الإطلاق', t: 'chk' }],
+    [{ k: 'details', l: 'التفاصيل', t: 'area', rows: 3 }],
+    [{ k: 'result', l: 'المخرجات / النتيجة', t: 'area', rows: 2, ph: 'وش انسلّم؟ رابط، ملف، ملاحظة…' }],
+  ];
+  let cl = JSON.parse(JSON.stringify(v.checklist || []));
+  modal(`<h2>${ic('tasks')} ${t ? esc(t.id) : 'مهمة جديدة'} ${t ? stPill(t.status) : ''}${t && tState(t) === 'late' ? '<span class="pill red">متأخرة</span>' : ''}</h2>
+    <div class="${ro ? 'ro' : ''}">${form(F, v)}
+    <label class="l">قائمة التحقق</label><div id="cl"></div>${ro ? '' : `<button class="btn ghost sm" id="clAdd">${ic('plus', 'sm')} بند</button>`}</div>
+    ${t ? `<div style="margin-top:18px"><label class="l">${ic('msg', 'sm')} التعليقات (${(t.comments || []).length})</label><div id="cms">${cmList(t)}</div>
+      ${ro ? '' : `<div style="display:flex;gap:8px;margin-top:8px"><input id="cmT" placeholder="اكتب تعليق… واذكر أحد بـ @"><button class="btn sm" id="cmS">إرسال</button></div><div class="chips" style="margin:6px 0 0">${names().filter(n => n !== me).map(n => `<button class="btn ghost sm" data-at="${esc(n)}">@${esc(n)}</button>`).join('')}</div>`}</div>` : ''}
+    ${t ? hist(t) + (t.source ? `<div class="hist" style="border:0;margin:0;padding:0">المصدر: ${esc(t.source)}</div>` : '') : ''}
+    <div class="acts">${ro ? '' : `<button class="btn" id="sv">${ic('save', 'sm')} حفظ</button>`}<button class="btn ghost" id="cx">${ro ? 'إغلاق' : 'إلغاء'}</button><span class="sp"></span>
+      ${t && !ro ? `<button class="btn ghost sm" id="mkO">${ic('orders', 'sm')} سجّل أمر عنها</button>` : ''}${t && isSuper() ? `<button class="btn danger sm" id="del">${ic('trash', 'sm')} حذف</button>` : ''}</div>`, close => {
+    const drawCl = () => {
+      $('#cl').innerHTML = cl.map((c, i) => `<div class="cl"><input type="checkbox" style="width:auto" data-ci="${i}" ${c.done ? 'checked' : ''} ${ro ? 'disabled' : ''}><input type="text" data-ct="${i}" value="${esc(c.text)}" ${ro ? 'readonly' : ''}>${ro ? '' : `<button class="btn ghost sm" data-cd="${i}">${ic('x', 'sm')}</button>`}</div>`).join('') || (ro ? '<div class="muted" style="font-size:13px">—</div>' : '');
+      $$('[data-ci]').forEach(e => e.onchange = () => cl[+e.dataset.ci].done = e.checked);
+      $$('[data-ct]').forEach(e => e.oninput = () => cl[+e.dataset.ct].text = e.value);
+      $$('[data-cd]').forEach(e => e.onclick = () => { cl.splice(+e.dataset.cd, 1); drawCl(); });
+    };
+    drawCl();
+    const sync = () => { const s = $('#f_status').value; $('#w_reviewOn').style.display = s === 'مؤجلة' ? '' : 'none'; $('#w_result').style.display = (s === 'مكتملة' || v.result) ? '' : 'none'; };
+    $('#f_status').onchange = sync; sync();
+    $('#cx').onclick = close;
+    if (ro) return;
+    $('#clAdd').onclick = () => { cl.push({ text: '', done: false }); drawCl(); $$('[data-ct]').pop().focus(); };
+    $('#sv').onclick = async () => {
+      let o = readForm(F); o.checklist = cl.filter(c => c.text.trim());
+      try { o = checkTask(o, t); } catch (e) { return toast(e.message, true); }
+      $('#sv').disabled = true; close(); await act(() => saveTask(id, o), id ? 'انحفظت المهمة' : 'انضافت المهمة');
+    };
+    if (t) {
+      $$('[data-at]').forEach(b => b.onclick = () => { const i = $('#cmT'); i.value += (i.value && !i.value.endsWith(' ') ? ' ' : '') + '@' + b.dataset.at + ' '; i.focus(); });
+      const send = async () => {
+        const text = $('#cmT').value.trim(); if (!text) return; $('#cmS').disabled = true;
+        try { await mutate('tasks', arr => { const x = arr.find(a => a.id === id); (x.comments = x.comments || []).push({ by: me, at: nowStamp(), text }); x.updatedBy = me; x.updatedAt = nowStamp(); }, `علّق على ${id}`);
+          $('#cms').innerHTML = cmList(db.tasks.find(x => x.id === id)); $('#cmT').value = ''; render.keep = true; render(); }
+        catch (e) { toast(errMsg(e), true); } $('#cmS').disabled = false;
+      };
+      $('#cmS').onclick = send; $('#cmT').onkeydown = e => { if (e.key === 'Enter') send(); };
+      $('#mkO').onclick = () => { close(); orderModal(null, { task: id, topic: t.title.slice(0, 80), assignee: t.owner }); };
+      const d = $('#del'); if (d) d.onclick = async () => { close(); if (await confirmBox(`تحذف المهمة ${esc(id)} نهائيًا؟ (تقدر ترجعها من سجل GitHub بس)`, 'حذف')) act(() => mutate('tasks', arr => { arr.splice(arr.findIndex(x => x.id === id), 1); }, `حذف ${id}`), 'انحذفت'); };
+    }
+  }, true);
+}
+const cmList = t => (t.comments || []).map(c => `<div class="cm">${av(c.by, 30)}<div class="b"><div class="h"><b style="color:var(--ink)">${esc(c.by)}</b> · ${esc(stamp(c.at))}</div><div>${esc(c.text).replace(/@([^\s@،.]+(?:\s[^\s@،.]+)?)/g, (m, n) => names().some(x => n.startsWith(x)) ? `<span class="pill">${m}</span>` : m)}</div></div></div>`).join('') || '<div class="muted" style="font-size:13px">ما فيه تعليقات</div>';
+
+/* ---------- سجل الأوامر والقرارات ---------- */
+const OTABS = {
+  all: ['الكل', () => true],
+  live: ['ساري', d => d.status === 'ساري'],
+  due: ['تحتاج مراجعة', d => dueReviews().includes(d)],
+  park: ['التأجيلات', d => d.type === 'تأجيل'],
+  mine: ['موجّهة لي', d => d.assignee === me],
+  old: ['تغيّرت أو انتهت', d => d.status !== 'ساري'],
+};
+function pOrders() {
+  const tab = q.tab || 'all', s = (q.s || '').toLowerCase();
+  const list = ordersSorted().filter(OTABS[tab] ? OTABS[tab][1] : () => true).filter(d => (!q.who || d.who === q.who) && (!q.type || d.type === q.type) && (!s || (d.text + ' ' + (d.topic || '') + ' ' + (d.note || '')).toLowerCase().includes(s)));
+  const due = dueReviews();
+  return `${ph('orders', 'سجل الأوامر والقرارات', 'مين قال وش، ولمين، ومتى. أي تأجيل لازم له موعد مراجعة', `<button class="btn" id="addO">${ic('plus')} سجّل أمر أو قرار</button>`)}
+  ${due.length ? `<div class="lockbar">${ic('history')} ${due.length} تأجيل وصل موعد مراجعته أو بدون موعد: <a data-go="orders?tab=due">راجعها الحين</a></div>` : ''}
+  <div class="card"><div class="tabs">${Object.entries(OTABS).map(([k, v]) => `<button data-ot="${k}" class="${tab === k ? 'on' : ''}">${v[0]}<span class="c">${(db.decisions || []).filter(v[1]).length}</span></button>`).join('')}</div>
+    <div class="chips"><input type="search" id="os" placeholder="ابحث في نص الأمر أو الموضوع…" value="${esc(q.s || '')}"><select data-f="who">${opts([...new Set([...names(), ...(db.decisions || []).map(d => d.who)])], q.who, 'كل الأشخاص')}</select><select data-f="type">${opts(OTYPE, q.type, 'كل الأنواع')}</select></div>
+    ${list.map(orderCard).join('') || '<div class="empty">ما فيه شي هنا</div>'}</div>`;
+}
+function orderCard(d) {
+  const warn = dueReviews().includes(d), task = d.task && (db.tasks || []).find(t => t.id === d.task), mn = d.minutes && (db.minutes || []).find(m => m.id === d.minutes);
+  return `<div class="order ${d.status !== 'ساري' ? 'old' : ''} ${warn ? 'warn' : ''}" data-ord="${d.id}">
+    <div class="fi h" style="padding:0;border:0;cursor:inherit">${av(d.who)}<span class="nm">${esc(d.who)}</span>${roleOf(d.who) ? `<span class="rl">(${esc(roleOf(d.who))})</span>` : ''}${otPill(d.type)}${d.status !== 'ساري' ? `<span class="pill grey">${esc(d.status)}</span>` : ''}<span class="tm">${esc(longDay(d.date))}</span></div>
+    <div class="q">«${esc(d.text)}»</div>
+    <div class="meta">${d.assignee ? `<span>${ic('user', 'sm')} موجّه لـ <b>${esc(d.assignee)}</b></span>` : ''}${d.topic ? `<span>${ic('layers', 'sm')} ${esc(d.topic)}</span>` : ''}${d.channel ? `<span>${ic('msg', 'sm')} ${esc(d.channel)}</span>` : ''}
+      ${d.type === 'تأجيل' ? `<span style="color:${warn ? 'var(--orange)' : 'inherit'};font-weight:700">${ic('history', 'sm')} ${d.reviewOn ? 'المراجعة ' + esc(nice(d.reviewOn)) : 'بدون موعد مراجعة!'}</span>` : ''}
+      ${task ? `<span>${ic('tasks', 'sm')} ${esc(task.id)} ${stPill(task.status)}</span>` : ''}${mn ? `<span>${ic('minutes', 'sm')} ${esc(mn.title)}</span>` : ''}${d.replacedBy ? `<span>↻ تغيّر بـ ${esc(d.replacedBy)}</span>` : ''}
+      <span style="margin-inline-start:auto">${esc(d.id)}${d.createdBy ? ' · سجّله ' + esc(d.createdBy) : ''}</span></div></div>`;
+}
+pOrders.bind = () => {
+  $('#addO').onclick = () => orderModal();
+  $$('[data-ot]').forEach(b => b.onclick = () => setQ({ tab: b.dataset.ot }));
+  $$('[data-f]').forEach(s => s.onchange = () => setQ({ [s.dataset.f]: s.value }));
+  const os = $('#os'); let h; os.oninput = () => { clearTimeout(h); h = setTimeout(() => { pOrders.focus = true; setQ({ s: os.value }); }, 280); };
+  if (pOrders.focus) { os.focus(); os.setSelectionRange(os.value.length, os.value.length); pOrders.focus = false; }
+};
+function orderModal(id, preset = {}) {
+  const d = id ? db.decisions.find(x => x.id === id) : null, ro = !canEdit();
+  const v = { date: today(), type: 'أمر/توجيه', status: 'ساري', channel: 'اجتماع', ...(d || {}), ...preset };
+  const F = [
+    [{ k: 'who', l: 'مين قال / أصدر القرار', req: 1, list: names() }, { k: 'type', l: 'النوع', t: 'sel', o: OTYPE, blank: false }, { k: 'date', l: 'متى', t: 'date', req: 1 }],
+    [{ k: 'text', l: 'وش قال بالضبط', req: 1, t: 'area', rows: 2, ph: 'اكتبه زي ما انقال…' }],
+    [{ k: 'assignee', l: 'موجّه لمين', t: 'sel', o: names() }, { k: 'topic', l: 'الموضوع', ph: 'مثل: إضافة البلوكات' }, { k: 'channel', l: 'وين انقال', t: 'sel', o: CHAN }],
+    [{ k: 'reviewOn', l: 'موعد المراجعة', t: 'date', h: 'للتأجيل: متى نرجع له؟' }, { k: 'status', l: 'الحالة', t: 'sel', o: OSTAT, blank: false }, { k: 'attendees', l: 'الحاضرين', ph: 'اختياري' }],
+    [{ k: 'task', l: 'المهمة المرتبطة', t: 'sel', o: sortTasks((db.tasks || []).filter(t => !isClosed(t) || t.id === v.task)).map(t => [t.id, `${t.id} · ${t.title.slice(0, 60)}`]) }, { k: 'minutes', l: 'من محضر', t: 'sel', o: (db.minutes || []).map(m => [m.id, m.title]) }, { k: 'replacedBy', l: 'تغيّر بقرار', t: 'sel', o: ordersSorted().filter(x => x.id !== id).map(x => [x.id, `${x.id} · ${x.text.slice(0, 40)}`]) }],
+    [{ k: 'note', l: 'ملاحظة', t: 'area', rows: 2 }],
+  ];
+  modal(`<h2>${ic('orders')} ${d ? esc(d.id) + ' ' + otPill(d.type) : 'أمر أو قرار جديد'}</h2><div class="${ro ? 'ro' : ''}">${form(F, v)}
+    ${!d && !ro ? `<label style="display:flex;gap:8px;align-items:center;font-weight:700;cursor:pointer"><input type="checkbox" id="mkT" style="width:auto"> سوِّ منه مهمة للمسؤول (موعدها حسب الأولوية)</label>` : ''}</div>
+    ${hist(d)}
+    <div class="acts">${ro ? '' : `<button class="btn" id="sv">${ic('save', 'sm')} حفظ</button>`}<button class="btn ghost" id="cx">${ro ? 'إغلاق' : 'إلغاء'}</button><span class="sp"></span>
+      ${d && !ro && d.status === 'ساري' ? `<button class="btn ghost sm" id="chg">↻ تغيّر بقرار جديد</button>` : ''}${d && isSuper() ? `<button class="btn danger sm" id="del">${ic('trash', 'sm')} حذف</button>` : ''}</div>`, close => {
+    $('#cx').onclick = close;
+    if (ro) return;
+    $('#sv').onclick = async () => {
+      const o = readForm(F);
+      if (!o.who || !o.text || !o.date) return toast('اكتب مين قال، ووش قال، ومتى', true);
+      if (o.type === 'تأجيل' && !o.reviewOn && (S().rules || {}).postponeNeedsReview !== false) return toast('التأجيل لازم له موعد مراجعة، عشان ما يضيع زي «البلوكات»', true);
+      const mk = $('#mkT') && $('#mkT').checked; close();
+      await act(async () => {
+        const nid = await mutate('decisions', arr => { let x = id ? arr.find(a => a.id === id) : null; if (!x) { x = { id: nextId(arr, 'D'), createdBy: me, createdAt: nowStamp() }; arr.push(x); } Object.assign(x, o, { updatedBy: me, updatedAt: nowStamp() }); if (preset.replaces) { const old = arr.find(a => a.id === preset.replaces); if (old) { old.status = 'تغيّر'; old.replacedBy = x.id; } } return x.id; }, id ? `عدّل ${id}` : `سجّل ${o.type} من ${o.who}`);
+        if (mk) {
+          const tid = await saveTask(null, { title: o.text, details: `من ${o.type} ${o.who} (${o.date})${o.topic ? ' · ' + o.topic : ''}`, owner: o.assignee, requestedBy: names().includes(o.who) ? o.who : me, priority: 'مرتفع', status: 'لم تبدأ', due: addDays(today(), priOf('مرتفع').sla), decision: nid, type: (S().types || [])[0], team: (db.members.find(m => m.name === o.assignee) || {}).team || '' });
+          await mutate('decisions', arr => { arr.find(a => a.id === nid).task = tid; }, `ربط ${nid} بـ ${tid}`);
+        }
+      }, id ? 'انحفظ' : 'انسجّل');
+    };
+    if (d) {
+      const c = $('#chg'); if (c) c.onclick = () => { close(); orderModal(null, { topic: d.topic, assignee: d.assignee, task: d.task, replaces: d.id, note: `يغيّر ${d.id}: «${d.text}»` }); };
+      const x = $('#del'); if (x) x.onclick = async () => { close(); if (await confirmBox(`تحذف ${esc(id)} من السجل؟`, 'حذف')) act(() => mutate('decisions', arr => { arr.splice(arr.findIndex(a => a.id === id), 1); }, `حذف ${id}`), 'انحذف'); };
+    }
+  }, true);
+}
+
+/* ---------- التقارير والمتابعة ---------- */
+function pReports() {
+  const tab = q.tab || 'daily';
+  const T = { daily: 'إنجازات اليوم', perf: 'أداء الفريق وتوزيع الحمل', week: 'ملخص الأسبوع' };
+  return `${ph('reports', 'التقارير والمتابعة', 'إنجاز كل واحد يوميًا، والحمل على كل شخص، وملخص الأسبوع', `<button class="btn" id="addR">${ic('edit')} سجّل إنجازك اليوم</button>`)}
+  <div class="stabs">${Object.entries(T).map(([k, l]) => `<button data-rt="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  ${tab === 'perf' ? perfView() : tab === 'week' ? weekView() : dailyView()}`;
+}
+function dailyView() {
+  const d = q.d || today(), R = (db.daily || []).filter(r => r.date === d);
+  return `<div class="card"><div class="ch">${ic('cal', 'ic')} ${esc(longDay(d))}<span class="sp"></span><button class="btn ghost sm" data-day="${addDays(d, -1)}">→ اليوم اللي قبل</button>${d < today() ? `<button class="btn ghost sm" data-day="${addDays(d, 1)}">اليوم اللي بعد ←</button>` : ''}<input type="date" id="dpick" value="${d}" style="width:auto"></div>
+    <div class="people">${db.members.map(m => { const r = R.find(x => x.member === m.name);
+      return `<div class="card pc" style="box-shadow:none;${r ? '' : 'background:#FAFBFD'}"><div class="top">${av(m.name, 44)}<div><div class="nm" style="font-size:15px">${esc(m.name)}</div><div class="muted" style="font-size:12px">${esc(m.role)}</div></div><span class="sp" style="flex:1"></span>${r ? '<span class="pill green">سجّل</span>' : '<span class="pill grey">ما سجّل</span>'}</div>
+        ${r ? `<div><b style="color:var(--green)">✓ خلّص:</b><div style="white-space:pre-wrap">${esc(r.did)}</div></div>${r.next ? `<div><b style="color:var(--blue)">← بكرة:</b><div style="white-space:pre-wrap">${esc(r.next)}</div></div>` : ''}${r.blockers ? `<div><b style="color:var(--red)">⚠ يعيقه:</b><div style="white-space:pre-wrap">${esc(r.blockers)}</div></div>` : ''}<div class="muted" style="font-size:11.5px">${esc(stamp(r.updatedAt || r.createdAt))}</div>` : `<div class="muted" style="font-size:13px">${(db.tasks || []).filter(t => t.owner === m.name && t.doneAt === d).length ? `خلّص ${(db.tasks || []).filter(t => t.owner === m.name && t.doneAt === d).length} مهمة في النظام` : '—'}</div>`}
+        ${m.name === me && d === today() ? `<button class="btn soft sm" data-my>${r ? 'عدّل إنجازي' : 'سجّل إنجازي'}</button>` : ''}</div>`; }).join('')}</div></div>`;
+}
+function perfView() {
+  const w = addDays(today(), -6), rows = db.members.map(m => { const T = (db.tasks || []).filter(t => t.owner === m.name);
+    return { m, open: T.filter(isOpen).length, late: T.filter(t => isOpen(t) && tState(t) === 'late').length, rev: T.filter(t => t.status === 'قيد المراجعة').length, wk: T.filter(t => t.doneAt && t.doneAt >= w).length, all: T.filter(t => t.status === 'مكتملة').length, rep: (db.daily || []).filter(r => r.member === m.name && r.date >= w).length }; });
+  const max = Math.max(5, ...rows.map(r => r.open));
+  const none = (db.tasks || []).filter(t => isOpen(t) && !t.owner).length;
+  return `<div class="card"><div class="ch">${ic('reports', 'ic')} الحمل والأداء (آخر 7 أيام)</div><div class="scroll-x"><table class="tbl"><thead><tr><th>الشخص</th><th style="width:34%">الحمل الحالي (مهام مفتوحة)</th><th>متأخرة</th><th>للمراجعة</th><th>خلّص هالأسبوع</th><th>خلّص كلها</th><th>تقارير يومية</th></tr></thead><tbody>
+    ${rows.map(r => `<tr class="rw" data-go="tasks?tab=all&owner=${encodeURIComponent(r.m.name)}"><td>${ownerCell(r.m.name)}</td><td><div style="display:flex;gap:10px;align-items:center"><div class="bar" style="flex:1"><i style="width:${r.open / max * 100}%;${r.open > 8 ? 'background:linear-gradient(90deg,#EA580C,#DC2626)' : ''}"></i></div><b>${r.open}</b></div></td><td>${r.late ? `<span class="pill red">${r.late}</span>` : '0'}</td><td>${r.rev}</td><td><b style="color:var(--green)">${r.wk}</b></td><td>${r.all}</td><td>${r.rep}/7</td></tr>`).join('')}
+    </tbody></table></div>${none ? `<div class="lockbar" style="margin:14px 0 0">${ic('alert')} ${none} مهمة مفتوحة بدون مسؤول، ما تنحسب على أحد. <a data-go="tasks?tab=all&owner=—">وزّعها</a></div>` : ''}</div>`;
+}
+function weekView() {
+  const w = addDays(today(), -6), nx = addDays(today(), 7), T = db.tasks || [];
+  const done = T.filter(t => t.doneAt && t.doneAt >= w), added = T.filter(t => (t.createdAt || '').slice(0, 10) >= w), ords = (db.decisions || []).filter(d => d.date >= w), up = T.filter(t => isOpen(t) && t.due && t.due >= today() && t.due <= nx), late = lateTasks();
+  const sec = (title, icon, list, fn) => `<div class="card"><div class="ch">${ic(icon, 'ic')} ${title}<span class="sp"></span><span class="pill grey">${list.length}</span></div>${list.length ? `<div class="feed">${list.slice(0, 12).map(fn).join('')}</div>` : '<div class="empty">—</div>'}</div>`;
+  const tl = t => `<div class="fi" data-task="${t.id}">${t.owner ? av(t.owner, 30) : ic('tasks')}<div class="b"><div class="t" style="margin:0">${esc(t.title.slice(0, 120))}</div><div class="muted" style="font-size:12px">${t.id} · ${esc(t.owner || 'بدون مسؤول')}${t.due ? ' · ' + esc(dShort(t.due)) : ''}</div></div></div>`;
+  return `<div class="card" style="margin-bottom:18px"><div class="ch">${ic('reports', 'ic')} ملخص من ${esc(dShort(w))} إلى ${esc(dShort(today()))}<span class="sp"></span><button class="btn soft sm" id="cpyW">${ic('dup', 'sm')} انسخ الملخص (واتساب)</button></div>
+    <div class="dash"><div class="card kpi green c3" style="box-shadow:none"><div class="k">${ic('check', 'lg')}</div><div><div class="n">${done.length}</div><div class="l">مهمة خلصت</div></div></div>
+    <div class="card kpi blue c3" style="box-shadow:none"><div class="k">${ic('plus', 'lg')}</div><div><div class="n">${added.length}</div><div class="l">مهمة جديدة</div></div></div>
+    <div class="card kpi teal c3" style="box-shadow:none"><div class="k">${ic('orders', 'lg')}</div><div><div class="n">${ords.length}</div><div class="l">أمر وقرار</div></div></div>
+    <div class="card kpi red c3" style="box-shadow:none"><div class="k">${ic('alert', 'lg')}</div><div><div class="n">${late.length}</div><div class="l">متأخرة الحين</div></div></div></div></div>
+  <div class="dash"><div class="c6">${sec('خلصت هالأسبوع', 'check', done, tl)}</div><div class="c6">${sec('مواعيدها خلال 7 أيام', 'clock', sortTasks(up), tl)}</div>
+  <div class="c6">${sec('المتأخرة', 'alert', sortTasks(late), tl)}</div><div class="c6">${sec('أوامر وقرارات هالأسبوع', 'orders', ords, feedItem)}</div></div>`;
+}
+function weekText() {
+  const w = addDays(today(), -6), T = db.tasks || [], done = T.filter(t => t.doneAt && t.doneAt >= w), late = lateTasks(), ld = S().launchDate;
+  return `*ملخص أسبوع فريق eazyBIM* (${dShort(w)} – ${dShort(today())})\n✅ خلصت: ${done.length} مهمة\n⚠️ متأخرة: ${late.length}\n🚀 باقي على الإطلاق: ${Math.max(0, dayDiff(ld, today()))} يوم (${dShort(ld)})\n\n` +
+    db.members.map(m => `• ${m.name}: خلّص ${done.filter(t => t.owner === m.name).length}، مفتوح ${T.filter(t => t.owner === m.name && isOpen(t)).length}${late.filter(t => t.owner === m.name).length ? `، متأخر ${late.filter(t => t.owner === m.name).length}` : ''}`).join('\n') +
+    (late.length ? `\n\n*المتأخرة:*\n${sortTasks(late).slice(0, 10).map(t => `- ${t.title.slice(0, 70)} (${t.owner || 'بدون مسؤول'})`).join('\n')}` : '');
+}
+pReports.bind = () => {
+  $('#addR').onclick = () => dailyModal();
+  $$('[data-rt]').forEach(b => b.onclick = () => setQ({ tab: b.dataset.rt }));
+  $$('[data-day]').forEach(b => b.onclick = () => setQ({ d: b.dataset.day }));
+  const dp = $('#dpick'); if (dp) dp.onchange = () => setQ({ d: dp.value > today() ? today() : dp.value });
+  const my = $('[data-my]'); if (my) my.onclick = () => dailyModal();
+  const cw = $('#cpyW'); if (cw) cw.onclick = async () => { const t = weekText(); try { await navigator.clipboard.writeText(t); toast('انسخ الملخص'); } catch { modal(`<h2>الملخص</h2><textarea style="min-height:260px">${esc(t)}</textarea><div class="acts"><button class="btn ghost" id="cx">إغلاق</button></div>`, c => $('#cx').onclick = c); } };
+};
+function dailyModal() {
+  if (!canEdit()) return;
+  const r = (db.daily || []).find(x => x.member === me && x.date === today()) || {};
+  const doneToday = (db.tasks || []).filter(t => t.owner === me && t.doneAt === today());
+  const F = [[{ k: 'did', l: 'وش خلّصت اليوم؟', t: 'area', req: 1, rows: 4, ph: 'كل سطر إنجاز…' }], [{ k: 'next', l: 'وش بتسوي بكرة؟', t: 'area', rows: 2 }], [{ k: 'blockers', l: 'شي يعيقك أو تحتاج فيه أحد؟', t: 'area', rows: 2 }]];
+  modal(`<h2>${ic('edit')} إنجاز اليوم · ${esc(longDay(today()))}</h2>${doneToday.length ? `<div class="steps" style="margin-top:0">خلّصت في النظام اليوم: ${doneToday.map(t => esc(t.title.slice(0, 60))).join('، ')}</div>` : ''}${form(F, r.did ? r : { did: doneToday.map(t => '• ' + t.title).join('\n') })}
+    <div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
+    $('#cx').onclick = close;
+    $('#sv').onclick = async () => {
+      const o = readForm(F); if (!o.did) return toast('اكتب وش خلّصت', true); close();
+      await act(() => mutate('daily', arr => { let x = arr.find(a => a.member === me && a.date === today()); if (!x) { x = { id: nextId(arr, 'R', 4), member: me, date: today(), createdAt: nowStamp() }; arr.push(x); } Object.assign(x, o, { updatedAt: nowStamp(), updatedBy: me }); }, 'سجّل إنجاز اليوم'), 'انحفظ إنجازك');
+    };
+  });
+}
+
+/* ---------- خطة الإطلاق ---------- */
+const LSTAT = ['لم تبدأ', 'قيد التنفيذ', 'بانتظار رد', 'مكتملة'];
+function pLaunch() {
+  const P = S().phases || [], items = db.launch || [], ld = S().launchDate || '2026-12-20';
+  const blockers = (db.tasks || []).filter(t => t.beforeLaunch && !isClosed(t));
+  const grp = [...P.map(p => [p, items.filter(i => i.phase === p.id)]), [{ id: '', name: 'بدون مرحلة', color: '#94A3B8' }, items.filter(i => !i.phase || !phaseOf(i.phase))]].filter((g, i) => i < P.length || g[1].length);
+  return `${ph('launch', 'خطة الإطلاق', `الإطلاق ${esc(longDay(ld))} · باقي ${Math.max(0, dayDiff(ld, today()))} يوم`, `${isSuper() ? `<a class="btn ghost" data-go="settings?tab=phases">${ic('settings', 'sm')} المراحل والتاريخ</a>` : ''}<button class="btn" id="addL">${ic('plus')} بند جديد</button>`)}
+  <div class="dash"><div class="c5">${launchCard()}</div>
+    <div class="card c7"><div class="ch">${ic('layers', 'ic')} تقدّم المراحل</div>${phaseList()}
+      ${blockers.length ? `<div class="lockbar" style="margin:12px 0 0">${ic('alert')} ${blockers.length} مهمة لازم تخلص قبل الإطلاق وهي مفتوحة. <a data-go="tasks?tab=cur&bl=1">شوفها</a></div>` : ''}</div>
+    <div class="card c12"><div class="ch">${ic('cal', 'ic')} الجدول الزمني</div>${gantt()}</div>
+    ${grp.map(([p, L]) => `<div class="card c6"><div class="ch"><i style="width:12px;height:12px;border-radius:50%;background:${esc(p.color)}"></i>${esc(p.name)}<span class="sp"></span>${p.start ? `<span class="muted" style="font-size:12.5px">${esc(dShort(p.start))} ← ${esc(dShort(p.end))}</span>` : ''}</div>
+      ${L.length ? `<table class="tbl"><tbody>${L.map(i => `<tr class="rw" data-li="${i.id}"><td><div class="tt" style="font-weight:700">${esc(i.item)}</div>${i.note ? `<div class="muted" style="font-size:12px">${esc(i.note)}</div>` : ''}</td><td>${ownerCell(i.owner)}</td><td>${i.due ? esc(dShort(i.due)) : '<span class="muted">—</span>'}</td><td>${stPill(i.status === 'تم' ? 'مكتملة' : i.status)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">ما فيه بنود</div>'}
+      ${(db.tasks || []).filter(t => t.phase === p.id && p.id).length ? `<div class="muted" style="font-size:12.5px;margin-top:8px">+ ${(db.tasks || []).filter(t => t.phase === p.id).length} مهمة مربوطة بالمرحلة · <a data-go="tasks?tab=all&phase=${p.id}">افتحها</a></div>` : ''}</div>`).join('')}
+  </div>`;
+}
+pLaunch.bind = () => { cdStart(); $('#addL').onclick = () => launchModal(); $$('[data-li]').forEach(r => r.onclick = () => launchModal(r.dataset.li)); };
+function launchModal(id) {
+  const x = id ? db.launch.find(a => a.id === id) : null;
+  const F = [[{ k: 'item', l: 'البند', req: 1 }], [{ k: 'phase', l: 'المرحلة', t: 'sel', o: (S().phases || []).map(p => [p.id, p.name]) }, { k: 'owner', l: 'المسؤول', t: 'sel', o: names() }],
+    [{ k: 'due', l: 'الموعد', t: 'date' }, { k: 'status', l: 'الحالة', t: 'sel', o: LSTAT, blank: false }], [{ k: 'note', l: 'ملاحظة', t: 'area', rows: 2 }]];
+  modal(`<h2>${ic('launch')} ${x ? esc(x.id) : 'بند جديد في خطة الإطلاق'}</h2>${form(F, { status: 'لم تبدأ', ...(x || {}), status: x && x.status === 'تم' ? 'مكتملة' : (x || {}).status || 'لم تبدأ' })}${hist(x)}
+    <div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button><span class="sp"></span>${x && isSuper() ? `<button class="btn danger sm" id="del">${ic('trash', 'sm')} حذف</button>` : ''}</div>`, close => {
+    $('#cx').onclick = close;
+    $('#sv').onclick = async () => { const o = readForm(F); if (!o.item) return toast('اكتب البند', true); close();
+      await act(() => mutate('launch', arr => { let y = id ? arr.find(a => a.id === id) : null; if (!y) { y = { id: nextId(arr, 'L', 2), createdBy: me, createdAt: nowStamp() }; arr.push(y); } Object.assign(y, o, { updatedBy: me, updatedAt: nowStamp() }); }, id ? `عدّل ${id}` : `أضاف بند إطلاق: ${o.item.slice(0, 40)}`)); };
+    const d = $('#del'); if (d) d.onclick = async () => { close(); if (await confirmBox('تحذف هالبند؟', 'حذف')) act(() => mutate('launch', arr => { arr.splice(arr.findIndex(a => a.id === id), 1); }, `حذف ${id}`), 'انحذف'); };
+  });
+}
+
+/* ---------- الفريق والصلاحيات ---------- */
+const PERMS = [
+  ['يشوف لوحة التحكم (العد التنازلي، التقدّم، المهام، آخر الأوامر)', 1, 1, 1],
+  ['يفتح بقية الصفحات: المهام، الأوامر، المحاضر، التقارير، الخطة، الفريق، الملفات', 0, 1, 1],
+  ['يضيف ويعدّل: المهام، الأوامر والقرارات، المحاضر، بنود الإطلاق، الملفات، إنجازه اليومي', 0, 1, 1],
+  ['يحذف (مهام، أوامر، محاضر، ملفات، بنود)', 0, 0, 1],
+  ['يدير الفريق: يضيف أشخاص، يغيّر الصلاحيات، يسوي الحسابات ويوقفها', 0, 0, 1],
+  ['الإعدادات: القواعد، الأولويات، المراحل، التنبيهات، المفتاح، النسخ الاحتياطي، سجل التغييرات', 0, 0, 1],
+];
+function pTeam() {
+  return `${ph('team', 'الفريق والصلاحيات', 'مين مسؤول عن وش، وكل واحد وش يقدر يسوي', isSuper() ? `<button class="btn" id="addM">${ic('plus')} شخص جديد</button>` : '')}
+  <div class="people">${db.members.map(m => { const T = (db.tasks || []).filter(t => t.owner === m.name);
+    return `<div class="card pc"><div class="top">${av(m.name)}<div style="flex:1;min-width:0"><div class="nm">${esc(m.name)}</div><div class="muted" style="font-size:13px">${esc(m.role)}${m.team ? ' · ' + esc(m.team) : ''}</div>
+      <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap"><span class="pill ${m.access === 'super' ? 'navy' : m.access === 'admin' ? '' : 'grey'}">${ic('shield', 'sm')} ${esc(ACCESS[m.access] || 'مشاهد')}</span>${activeToday(m.name) ? '<span class="pill green">نشط اليوم</span>' : ''}${isSuper() ? (m.username ? `<span class="pill grey" dir="ltr">@${esc(m.username)}</span>` : '<span class="pill amber">بدون حساب</span>') : ''}</div></div></div>
+      <div class="stats"><div data-go="tasks?tab=all&owner=${encodeURIComponent(m.name)}"><b>${T.filter(isOpen).length}</b><small>مفتوحة</small></div><div data-go="tasks?tab=late&owner=${encodeURIComponent(m.name)}"><b style="color:var(--red)">${T.filter(t => isOpen(t) && tState(t) === 'late').length}</b><small>متأخرة</small></div><div data-go="tasks?tab=done&owner=${encodeURIComponent(m.name)}"><b style="color:var(--green)">${T.filter(t => t.status === 'مكتملة').length}</b><small>مكتملة</small></div><div data-go="orders?who=${encodeURIComponent(m.name)}"><b>${(db.decisions || []).filter(d => d.who === m.name).length}</b><small>أوامره</small></div></div>
+      ${isSuper() ? `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost sm" data-em="${m.id}">${ic('edit', 'sm')} تعديل</button>${m.username ? `<button class="btn ghost sm" data-ac="${m.id}:reset">كلمة مرور جديدة</button>${m.name !== me ? `<button class="btn ghost sm" data-ac="${m.id}:off">إيقاف الحساب</button>` : ''}` : `<button class="btn soft sm" data-ac="${m.id}:new">${ic('user', 'sm')} سوِّ له حساب</button>`}</div>` : ''}</div>`; }).join('')}</div>
+  <div class="card" style="margin-top:18px"><div class="ch">${ic('shield', 'ic')} الصلاحيات</div><div class="scroll-x"><table class="tbl matrix"><thead><tr><th>وش يقدر يسوي</th><th>مشاهد</th><th>أدمن</th><th>سوبر أدمن</th></tr></thead><tbody>
+    ${PERMS.map(r => `<tr><td>${esc(r[0])}</td>${r.slice(1).map(x => `<td>${x ? `<span style="color:var(--green)">${ic('check')}</span>` : '<span class="muted">—</span>'}</td>`).join('')}</tr>`).join('')}
+    <tr><td><b>مين عنده هالصلاحية الحين</b></td>${['viewer', 'admin', 'super'].map(a => `<td style="font-size:12.5px">${db.members.filter(m => (m.access || 'viewer') === a).map(m => esc(m.name)).join('، ') || '—'}</td>`).join('')}</tr></tbody></table></div></div>`;
+}
+pTeam.bind = () => {
+  const a = $('#addM'); if (a) a.onclick = () => memberModal();
+  $$('[data-em]').forEach(b => b.onclick = () => memberModal(b.dataset.em));
+  $$('[data-ac]').forEach(b => b.onclick = () => { const [id, mode] = b.dataset.ac.split(':'); accountFor(db.members.find(m => m.id === id), mode); });
+};
+function resizePhoto(file, size = 160) {
+  return new Promise((res, rej) => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = size; const s = Math.min(img.width, img.height), x = c.getContext('2d');
+    x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size); URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg', .85)); }; img.onerror = rej; img.src = URL.createObjectURL(file); });
+}
+function memberModal(id) {
+  const m = id ? db.members.find(x => x.id === id) : null; let photo = m ? m.photo || '' : '';
+  const F = [[{ k: 'name', l: 'الاسم', req: 1, h: m ? 'الاسم ما يتغيّر عشان مهامه وأوامره مربوطة فيه' : '' }, { k: 'role', l: 'المسمّى', req: 1 }], [{ k: 'team', l: 'الفريق', t: 'sel', o: S().teams || [] }, { k: 'access', l: 'الصلاحية', t: 'sel', o: Object.entries(ACCESS), blank: false }]];
+  modal(`<h2>${ic('user')} ${m ? esc(m.name) : 'شخص جديد'}</h2>
+    <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><span id="pv">${m ? av(m.name, 72) : `<span class="av" style="width:72px;height:72px;background:#CBD5E1">${ic('user', 'lg')}</span>`}</span>
+      <div><label class="btn ghost sm" style="cursor:pointer">${ic('upload', 'sm')} صورة<input type="file" accept="image/*" id="ph" hidden></label> <button class="btn ghost sm" id="phx">بدون صورة</button><div class="hint">تتصغّر تلقائي (160×160)</div></div></div>
+    ${form(F, m || { access: 'admin' })}
+    <div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button><span class="sp"></span>${m && m.name !== me ? `<button class="btn danger sm" id="del">${ic('trash', 'sm')} حذف من الفريق</button>` : ''}</div>`, close => {
+    if (m) $('#f_name').readOnly = true;
+    const show = () => { $('#pv').innerHTML = photo ? `<span class="av" style="width:72px;height:72px;background-image:url('${photo}')"></span>` : (m ? `<span class="av" style="width:72px;height:72px;font-size:26px;background:${color(m.name)}">${esc(initial(m.name))}</span>` : ''); };
+    $('#ph').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { photo = await resizePhoto(f); show(); } catch { toast('ما قدرت أقرأ الصورة', true); } };
+    $('#phx').onclick = () => { photo = ''; show(); };
+    $('#cx').onclick = close;
+    $('#sv').onclick = async () => {
+      const o = readForm(F); if (!o.name || !o.role) return toast('اكتب الاسم والمسمّى', true);
+      if (!m && names().includes(o.name)) return toast('الاسم موجود', true);
+      if (m && m.name === me && o.access !== 'super') return toast('ما تقدر تشيل صلاحية السوبر عن نفسك', true);
+      close(); await act(() => mutate('members', arr => { let x = id ? arr.find(a => a.id === id) : null; if (!x) { x = { id: 'm' + (arr.reduce((a, b) => Math.max(a, +String(b.id).slice(1) || 0), 0) + 1), username: '' }; arr.push(x); } Object.assign(x, o, { photo }); }, id ? `عدّل بيانات ${o.name}` : `أضاف ${o.name} للفريق`));
+    };
+    const d = $('#del'); if (d) d.onclick = async () => { close(); if (await confirmBox(`تحذف ${esc(m.name)} من الفريق؟ مهامه تبقى باسمه، وحسابه ${m.username ? 'لازم توقفه قبل' : 'ما عنده'}.`, 'حذف')) {
+      if (m.username) return toast('أوقف حسابه أول', true); act(() => mutate('members', arr => { arr.splice(arr.findIndex(a => a.id === id), 1); }, `حذف ${m.name} من الفريق`), 'انحذف'); } };
+  });
+}
+
+/* ---------- الملفات والمستندات ---------- */
+const EXT = n => (String(n).split('.').pop() || '').toLowerCase();
+const FT = { pdf: ['#DC2626', 'PDF'], doc: ['#1565D8', 'DOC'], docx: ['#1565D8', 'DOC'], xls: ['#16A34A', 'XLS'], xlsx: ['#16A34A', 'XLS'], csv: ['#16A34A', 'CSV'], ppt: ['#EA580C', 'PPT'], pptx: ['#EA580C', 'PPT'], png: ['#7C3AED', 'IMG'], jpg: ['#7C3AED', 'IMG'], jpeg: ['#7C3AED', 'IMG'], webp: ['#7C3AED', 'IMG'], mp4: ['#0891B2', 'VID'], zip: ['#64748B', 'ZIP'], dwg: ['#B45309', 'DWG'], dxf: ['#B45309', 'DXF'] };
+function pFiles() {
+  const s = (q.s || '').toLowerCase(), F = (db.files || []).filter(f => (!q.cat || f.cat === q.cat) && (!s || (f.name + ' ' + (f.note || '')).toLowerCase().includes(s))).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  return `${ph('files', 'الملفات والمستندات', 'مكان واحد لكل ملفات الشغل (محفوظة في مستودع GitHub الخاص)', `<button class="btn ghost" id="addLink">${ic('link')} رابط</button><label class="btn" style="cursor:pointer">${ic('upload')} رفع ملف<input type="file" id="up" multiple hidden></label>`)}
+  <div class="drop" id="drop">${ic('upload', 'lg')}<div style="font-weight:700;margin-top:6px">اسحب الملفات هنا</div><div style="font-size:12.5px">حتى 20 ميقا للملف. للملفات الكبيرة (فيديو، مشاريع) حط رابط Google Drive أو OneDrive.</div></div>
+  <div class="chips"><input type="search" id="fs" placeholder="ابحث في الملفات…" value="${esc(q.s || '')}"><button class="btn ${!q.cat ? 'soft' : 'ghost'} sm" data-cat="">الكل (${(db.files || []).length})</button>${FILECATS.map(c => { const n = (db.files || []).filter(f => f.cat === c).length; return n || q.cat === c ? `<button class="btn ${q.cat === c ? 'soft' : 'ghost'} sm" data-cat="${esc(c)}">${esc(c)} (${n})</button>` : ''; }).join('')}</div>
+  ${F.length ? `<div class="files">${F.map(f => { const [c, l] = f.kind === 'link' ? ['#0E9F8E', 'رابط'] : FT[EXT(f.name)] || ['#64748B', EXT(f.name).toUpperCase().slice(0, 4) || 'ملف'];
+    return `<div class="fc"><div class="fi2" style="background:${c}18;color:${c}">${f.kind === 'link' ? ic('link') : esc(l)}</div><div style="flex:1;min-width:0"><div class="nm">${esc(f.name)}</div><div class="mt">${esc(f.cat || 'عام')} · ${f.size ? fmtSize(f.size) + ' · ' : ''}${esc(f.createdBy || '')} · ${esc(nice((f.createdAt || '').slice(0, 10)))}</div>${f.note ? `<div class="mt" style="color:var(--ink2)">${esc(f.note)}</div>` : ''}
+      <div class="ac">${f.kind === 'link' ? `<a class="btn soft sm" href="${esc(f.url)}" target="_blank" rel="noopener">${ic('link', 'sm')} فتح</a>` : `<button class="btn soft sm" data-dl="${f.id}">${ic('download', 'sm')} تنزيل</button>`}<button class="btn ghost sm" data-fe="${f.id}">${ic('edit', 'sm')}</button>${isSuper() ? `<button class="btn ghost sm" data-fd="${f.id}" title="حذف">${ic('trash', 'sm')}</button>` : ''}</div></div></div>`; }).join('')}</div>` : `<div class="card empty">${(db.files || []).length ? 'ما فيه ملفات تطابق' : 'ما فيه ملفات لسه. ارفع أول ملف أو حط رابط.'}</div>`}`;
+}
+pFiles.bind = () => {
+  const up = files => [...files].reduce((p, f) => p.then(() => uploadFile(f)), Promise.resolve()).then(() => render());
+  $('#up').onchange = e => up(e.target.files);
+  const d = $('#drop'); d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over'); d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); up(e.dataTransfer.files); };
+  $('#addLink').onclick = () => fileModal();
+  $$('[data-cat]').forEach(b => b.onclick = () => setQ({ cat: b.dataset.cat }));
+  const fs = $('#fs'); let h; fs.oninput = () => { clearTimeout(h); h = setTimeout(() => { pFiles.focus = true; setQ({ s: fs.value }); }, 280); };
+  if (pFiles.focus) { fs.focus(); fs.setSelectionRange(fs.value.length, fs.value.length); pFiles.focus = false; }
+  $$('[data-dl]').forEach(b => b.onclick = () => downloadFile(db.files.find(f => f.id === b.dataset.dl)));
+  $$('[data-fe]').forEach(b => b.onclick = () => fileModal(b.dataset.fe));
+  $$('[data-fd]').forEach(b => b.onclick = async () => { const f = db.files.find(x => x.id === b.dataset.fd); if (!await confirmBox(`تحذف «${esc(f.name)}»؟`, 'حذف')) return;
+    act(async () => { if (f.path) { const mt = await (DEMO ? null : GH.meta(f.path)); if (mt) await store.del(f.path, mt.sha, `${me}: حذف ملف ${f.name}`); } await mutate('files', arr => { arr.splice(arr.findIndex(a => a.id === f.id), 1); }, `حذف ملف ${f.name}`); }, 'انحذف'); });
+};
+async function uploadFile(file) {
+  if (file.size > 20 * 1048576) return toast(`«${file.name}» أكبر من 20 ميقا. حطه رابط.`, true);
+  toast(`يرفع «${file.name}»…`);
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer()), id = nextId(db.files || [], 'F'), ext = EXT(file.name).replace(/[^a-z0-9]/g, '').slice(0, 6), path = `data/files/${id}${ext ? '.' + ext : ''}`;
+    await store.put(path, buf, undefined, `${me}: رفع ${file.name}`);
+    await mutate('files', arr => { arr.push({ id: nextId(arr, 'F'), kind: 'file', name: file.name, path, size: file.size, type: file.type, cat: q.cat || 'عام', note: '', createdBy: me, createdAt: nowStamp() }); }, `رفع ملف ${file.name}`);
+    toast(`انرفع «${file.name}»`);
+  } catch (e) { toast(errMsg(e), true); }
+}
+async function downloadFile(f) {
+  try { toast('يجهّز التنزيل…'); const b = await store.blob(f.path), u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+  catch (e) { toast(errMsg(e), true); }
+}
+function fileModal(id) {
+  const f = id ? db.files.find(x => x.id === id) : null, link = !f || f.kind === 'link';
+  const F = [[{ k: 'name', l: link ? 'الاسم' : 'اسم الملف', req: 1 }], ...(link ? [[{ k: 'url', l: 'الرابط', req: 1, ph: 'https://…' }]] : []), [{ k: 'cat', l: 'التصنيف', t: 'sel', o: FILECATS, blank: false }], [{ k: 'note', l: 'وصف قصير', t: 'area', rows: 2 }]];
+  modal(`<h2>${ic(link ? 'link' : 'files')} ${f ? 'تعديل' : 'رابط جديد'}</h2>${form(F, f || { cat: q.cat || 'عام' })}<div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
+    $('#cx').onclick = close; if (link) $('#f_url').dir = 'ltr';
+    $('#sv').onclick = async () => { const o = readForm(F); if (!o.name || (link && !/^https?:\/\//.test(o.url))) return toast('اكتب الاسم ورابط يبدأ بـ https://', true); close();
+      await act(() => mutate('files', arr => { let x = id ? arr.find(a => a.id === id) : null; if (!x) { x = { id: nextId(arr, 'F'), kind: 'link', createdBy: me, createdAt: nowStamp() }; arr.push(x); } Object.assign(x, o, { updatedBy: me, updatedAt: nowStamp() }); }, id ? `عدّل ملف ${o.name}` : `أضاف رابط ${o.name}`)); };
+  });
+}
+
+/* ---------- الإعدادات (سوبر أدمن) ---------- */
+let SD = null, sdSaved = '';
+const STABS = [['general', 'الإعدادات العامة', 'settings'], ['tasks', 'إدارة المهام', 'tasks'], ['phases', 'المشاريع والإطلاق', 'launch'], ['notify', 'التنبيهات والإشعارات', 'bell'], ['security', 'الحسابات والأمان', 'shield'], ['backup', 'النسخ الاحتياطي', 'db'], ['log', 'سجل التغييرات', 'history']];
+const RULES = [['requireOwner', 'لازم مسؤول لكل مهمة', 'ما تنحفظ مهمة مفتوحة بدون شخص واحد مسؤول عنها'], ['requireDue', 'لازم موعد نهائي', 'كل مهمة مفتوحة لها تاريخ'], ['autoDueFromSla', 'الموعد تلقائي حسب الأولوية', 'لو انترك فاضي: عاجل يوم، مرتفع 3، متوسط 7…'], ['postponeNeedsReview', 'التأجيل لازم له موعد مراجعة', 'للمهام والأوامر، عشان ما يضيع شي زي «البلوكات»'], ['noteToClose', 'لا إغلاق بدون مخرجات', 'يكتب وش انسلّم قبل «مكتملة»'], ['reviewBeforeDone', 'اعتماد قبل الإكمال', 'المهمة تروح «قيد المراجعة» لين يعتمدها اللي طلبها أو السوبر أدمن']];
+const NOTIF = [['assigned', 'مهمة لك انضافت أو تعدّلت', 'tasks'], ['late', 'مهامك المتأخرة', 'alert'], ['mention', 'أحد ذكرك بـ @ في تعليق', 'msg'], ['review', 'مهام تنتظر مراجعتك', 'eye'], ['orders', 'أوامر موجّهة لك، وتأجيلات وصل موعد مراجعتها', 'orders'], ['daily', 'تذكير إنجاز اليوم (بعد 12 الظهر)', 'edit']];
+function pSettings() {
+  const tab = q.tab || 'general';
+  if (!SD) { SD = JSON.parse(JSON.stringify(S())); sdSaved = JSON.stringify(SD); }
+  const dirty = JSON.stringify(SD) !== sdSaved, draftTab = !['security', 'backup', 'log'].includes(tab);
+  return `${ph('settings', 'الإعدادات', 'تتحكم في قواعد النظام كله. للسوبر أدمن بس')}
+  <div class="stabs">${STABS.map(([k, l, i]) => `<button data-st="${k}" class="${tab === k ? 'on' : ''}">${ic(i, 'sm')} ${l}</button>`).join('')}</div>
+  <div id="sbody">${({ general: sGeneral, tasks: sTasks, phases: sPhases, notify: sNotify, security: sSecurity, backup: sBackup, log: () => '<div class="card"><div class="empty">يحمّل السجل…</div></div>' })[tab]()}</div>
+  ${draftTab ? `<div class="savebar">${dirty ? `<div class="ok" style="background:var(--amberbg);color:#8A4B06;border-color:#F5D9A8">${ic('alert')} فيه تغييرات ما انحفظت</div>` : (pSettings.saved ? `<div class="ok">${ic('check')} انحفظت التغييرات بنجاح · ${esc(pSettings.saved)}</div>` : '<div style="flex:1" class="muted">كل تغيير هنا يطبّق على الفريق كله بعد الحفظ</div>')}
+    <button class="btn ghost" id="sRe" ${dirty ? '' : 'disabled'}>تراجع</button><button class="btn" id="sSave" ${dirty ? '' : 'disabled'}>${ic('save', 'sm')} حفظ التغييرات</button></div>` : ''}`;
+}
+const sw = (path, on, dis) => `<label class="switch"><input type="checkbox" data-sw="${path}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><span></span></label>`;
+const listEd = (key, title, icon, desc) => `<div class="card sc"><h3>${ic(icon, 'sm')} ${title}</h3><div class="d">${desc}</div><div class="chips">${(SD[key] || []).map((x, i) => `<span class="pill grey" style="font-size:13px;padding:4px 10px">${esc(x)} <a data-rm="${key}:${i}" title="شيل" style="color:inherit">${ic('x', 'sm')}</a></span>`).join('')}</div><div style="display:flex;gap:6px"><input data-addv="${key}" placeholder="أضف…"><button class="btn soft sm" data-add="${key}">${ic('plus', 'sm')}</button></div></div>`;
+function sGeneral() {
+  return `<div class="sgrid"><div class="card sc"><h3>${ic('home', 'sm')} معلومات الشركة</h3><div class="d">تطلع في عنوان النظام والتقارير</div><div class="field"><label class="l">اسم الشركة</label><input data-sv="companyName" value="${esc(SD.companyName || '')}"></div></div>
+    <div class="card sc"><h3>${ic('launch', 'sm')} موعد الإطلاق</h3><div class="d">العد التنازلي والجدول الزمني يمشون عليه</div><div class="field"><label class="l">تاريخ الإطلاق</label><input type="date" data-sv="launchDate" value="${esc(SD.launchDate || '')}"></div><div class="tg">التاريخ مؤكد رسميًا ${sw('launchConfirmed', SD.launchConfirmed)}</div></div>
+    ${listEd('teams', 'الفرق', 'team', 'تستخدم في المهام والأشخاص')}
+    <div style="grid-column:1/-1">${listEd('sections', 'أقسام المهام (المنصة)', 'layers', 'تصنيف تفصيلي للمهام التقنية')}</div></div>`;
+}
+function sTasks() {
+  const load = db.members.map(m => [m.name, (db.tasks || []).filter(t => t.owner === m.name && isOpen(t)).length]), mx = Math.max(5, ...load.map(x => x[1]));
+  return `<div class="sgrid"><div class="card sc"><h3>${ic('shield', 'sm')} قواعد المهام</h3><div class="d">النظام يطبّقها وقت الحفظ</div>${RULES.map(([k, l, d]) => `<div class="tg"><div>${esc(l)}<div class="muted" style="font-size:11.5px;font-weight:600">${esc(d)}</div></div>${sw('rules.' + k, (SD.rules || {})[k])}</div>`).join('')}</div>
+    <div class="card sc"><h3>${ic('flag', 'sm')} مستويات الأولوية والمدة (SLA)</h3><div class="d">المدة = كم يوم من إنشاء المهمة لموعدها التلقائي</div>
+      <table class="tbl"><thead><tr><th>الأولوية</th><th>اللون</th><th>المدة (أيام)</th></tr></thead><tbody>${(SD.priorities || []).map((p, i) => `<tr><td>${priFlag(p.name)}</td><td><input type="color" data-pc="${i}" value="${esc(p.color)}" style="width:46px;height:32px;padding:2px"></td><td><input type="number" min="1" max="90" data-ps="${i}" value="${p.sla}" style="width:80px"></td></tr>`).join('')}</tbody></table></div>
+    ${listEd('types', 'أنواع المهام', 'tasks', 'تطوير، تصميم، تسويق…')}
+    <div class="card sc" style="grid-column:1/-1"><h3>${ic('reports', 'sm')} توزيع الحمل الحالي</h3><div class="d">عدد المهام المفتوحة على كل شخص (للمتابعة)</div>${load.map(([n, c]) => `<div style="display:flex;gap:12px;align-items:center;margin:8px 0">${ownerCell(n)}<div class="bar" style="flex:1"><i style="width:${c / mx * 100}%"></i></div><b style="width:30px">${c}</b></div>`).join('')}</div></div>`;
+}
+function sPhases() {
+  return `<div class="card"><div class="ch">${ic('launch', 'ic')} مراحل الإطلاق<span class="sp"></span><button class="btn soft sm" id="addP">${ic('plus', 'sm')} مرحلة</button></div>
+    ${SD.phasesNote ? `<div class="hint" style="margin:-6px 0 12px">${esc(SD.phasesNote)}</div>` : ''}
+    <div class="scroll-x"><table class="tbl"><thead><tr><th>المرحلة</th><th>من</th><th>إلى</th><th>اللون</th><th>البنود</th><th></th></tr></thead><tbody>
+    ${(SD.phases || []).map((p, i) => `<tr><td><input data-pf="${i}:name" value="${esc(p.name)}"></td><td><input type="date" data-pf="${i}:start" value="${esc(p.start)}"></td><td><input type="date" data-pf="${i}:end" value="${esc(p.end)}"></td><td><input type="color" data-pf="${i}:color" value="${esc(p.color)}" style="width:46px;height:36px;padding:2px"></td><td class="muted">${(db.launch || []).filter(x => x.phase === p.id).length + (db.tasks || []).filter(t => t.phase === p.id).length}</td><td><button class="btn ghost sm" data-pd="${i}" title="حذف">${ic('trash', 'sm')}</button></td></tr>`).join('')}</tbody></table></div></div>
+    <div class="card" style="margin-top:18px"><div class="ch">${ic('cal', 'ic')} معاينة</div>${(() => { const o = db.settings; db.settings = SD; const g = gantt(); db.settings = o; return g; })()}</div>`;
+}
+function sNotify() {
+  return `<div class="sgrid"><div class="card sc" style="grid-column:span 2"><h3>${ic('bell', 'sm')} أنواع التنبيهات</h3><div class="d">تطلع لكل واحد في الجرس فوق، حسب اللي يخصّه</div>${NOTIF.map(([k, l, i]) => `<div class="tg"><span style="display:flex;gap:8px;align-items:center">${ic(i, 'sm')} ${esc(l)}</span>${sw('notify.' + k, (SD.notify || {})[k] !== false)}</div>`).join('')}</div>
+    <div class="card sc"><h3>${ic('msg', 'sm')} القنوات</h3><div class="d">وين توصل التنبيهات</div><div class="tg">داخل النظام (الجرس) ${sw('x', true, true)}</div><div class="tg"><span>واتساب وإيميل<div class="muted" style="font-size:11.5px">يحتاج خادم يرسل؛ مو مفعّل</div></span>${sw('x', false, true)}</div>
+      <div class="hint" style="margin-top:10px">ملخص الأسبوع ينسخ جاهز للواتساب من «التقارير ← ملخص الأسبوع».</div></div></div>`;
+}
+function sSecurity() {
+  return `<div class="sgrid"><div class="card sc"><h3>${ic('shield', 'sm')} مفتاح GitHub</h3><div class="d">مفتاح واحد مشفّر يحفظ كل شي في المستودع الخاص. لما ينتهي (سنة) جدّده هنا.</div><button class="btn" id="rt">${ic('refresh', 'sm')} تجديد المفتاح</button>
+      <div class="hint" style="margin-top:10px">البيانات: ${CFG.owner}/${CFG.repo} (خاص) · الحسابات: ${AUTH.repo} (كلها مشفّرة)</div></div>
+    <div class="card sc"><h3>${ic('team', 'sm')} الحسابات</h3><div class="d">مين عنده دخول</div>${db.members.map(m => `<div class="tg">${ownerCell(m.name)}${m.username ? `<span class="pill green" dir="ltr">@${esc(m.username)}</span>` : '<span class="pill amber">بدون حساب</span>'}</div>`).join('')}<a class="btn soft sm" style="margin-top:10px" data-go="team">إدارة الحسابات من «الفريق»</a></div>
+    <div class="card sc"><h3>${ic('eye', 'sm')} كيف تنحمى الصلاحيات</h3><div class="d">مهم تعرفه</div><div style="font-size:13.5px;line-height:1.8">• كلمات المرور ما تنحفظ أبد، ولا المفتاح مكشوف.<br>• المشاهد ما يشوف إلا لوحة التحكم، والأدمن ما يحذف ولا يغيّر الإعدادات.<br>• الصلاحيات الحين داخل الواجهة: كل الحسابات تستخدم نفس المفتاح. لو احتجنا حماية أقوى للمشاهد نعطيه مفتاح «قراءة بس» لاحقًا.<br>• كل تعديل له سجل باسم صاحبه، ويرجع من GitHub.</div></div></div>`;
+}
+function sBackup() {
+  return `<div class="sgrid"><div class="card sc"><h3>${ic('download', 'sm')} نسخة كاملة</h3><div class="d">كل البيانات (المهام، الأوامر، الخطة، الفريق، الإعدادات، الإنجازات، فهرس الملفات) في ملف واحد JSON</div><button class="btn" id="bk">${ic('download', 'sm')} تنزيل النسخة</button></div>
+    <div class="card sc"><h3>${ic('minutes', 'sm')} المحاضر</h3><div class="d">كل محضر كملف Word</div><button class="btn ghost" id="bkm">${ic('word', 'sm')} تنزيل المحاضر</button></div>
+    <div class="card sc"><h3>${ic('history', 'sm')} نسخ تلقائية</h3><div class="d">GitHub يحفظ كل نسخة من كل ملف مع اسم اللي عدّل ووقته. أي شي ينحذف بالغلط يرجع من هناك.</div><a class="btn ghost sm" target="_blank" rel="noopener" href="https://github.com/${CFG.owner}/${CFG.repo}/commits/${CFG.branch}">افتح السجل في GitHub</a></div></div>`;
+}
+pSettings.bind = () => {
+  $$('[data-st]').forEach(b => b.onclick = () => setQ({ tab: b.dataset.st }));
+  const re = () => { render.keep = true; render(); };
+  const setPath = (p, v) => { const k = p.split('.'); let o = SD; while (k.length > 1) { const a = k.shift(); o = o[a] = o[a] || {}; } o[k[0]] = v; };
+  $$('[data-sw]').forEach(e => e.onchange = () => { setPath(e.dataset.sw, e.checked); re(); });
+  $$('[data-sv]').forEach(e => e.onchange = () => { setPath(e.dataset.sv, e.value); re(); });
+  $$('[data-rm]').forEach(e => e.onclick = () => { const [k, i] = e.dataset.rm.split(':'); SD[k].splice(+i, 1); re(); });
+  $$('[data-add]').forEach(e => { const inp = $(`[data-addv="${e.dataset.add}"]`), add = () => { const v = inp.value.trim(); if (!v) return; (SD[e.dataset.add] = SD[e.dataset.add] || []).includes(v) || SD[e.dataset.add].push(v); re(); }; e.onclick = add; inp.onkeydown = ev => ev.key === 'Enter' && add(); });
+  $$('[data-pc]').forEach(e => e.onchange = () => { SD.priorities[+e.dataset.pc].color = e.value; re(); });
+  $$('[data-ps]').forEach(e => e.onchange = () => { SD.priorities[+e.dataset.ps].sla = Math.max(1, +e.value || 1); re(); });
+  $$('[data-pf]').forEach(e => e.onchange = () => { const [i, f] = e.dataset.pf.split(':'); SD.phases[+i][f] = e.value; re(); });
+  $$('[data-pd]').forEach(e => e.onclick = () => { const p = SD.phases[+e.dataset.pd]; if ((db.launch || []).some(x => x.phase === p.id)) return toast('فيها بنود. انقلها لمرحلة ثانية أول', true); SD.phases.splice(+e.dataset.pd, 1); re(); });
+  const ap = $('#addP'); if (ap) ap.onclick = () => { const P = SD.phases = SD.phases || [], n = P.reduce((a, p) => Math.max(a, +String(p.id).slice(1) || 0), 0) + 1; P.push({ id: 'P' + n, name: 'مرحلة جديدة', start: today(), end: addDays(today(), 7), color: PALETTE[n % PALETTE.length] }); re(); };
+  const sv = $('#sSave'); if (sv) sv.onclick = async () => {
+    if ((SD.phases || []).some(p => !p.name || !p.start || !p.end || p.end < p.start)) return toast('كل مرحلة لازم لها اسم، وتاريخ نهايتها بعد بدايتها', true);
+    if (!SD.launchDate) return toast('حدّد تاريخ الإطلاق', true);
+    sv.disabled = true; const d = JSON.parse(JSON.stringify(SD));
+    try { await mutate('settings', s => { Object.assign(s, d); }, 'عدّل الإعدادات'); SD = JSON.parse(JSON.stringify(S())); sdSaved = JSON.stringify(SD); pSettings.saved = stamp(nowStamp()); re(); }
+    catch (e) { sv.disabled = false; toast(errMsg(e), true); }
+  };
+  const rv = $('#sRe'); if (rv) rv.onclick = () => { SD = JSON.parse(sdSaved); re(); };
+  const rt = $('#rt'); if (rt) rt.onclick = renewToken;
+  const bk = $('#bk'); if (bk) bk.onclick = () => { const o = {}; FILES.forEach(f => o[f] = db[f]); dl(new Blob([JSON.stringify({ exportedAt: nowStamp(), by: me, ...o }, null, 1)], { type: 'application/json' }), `eazyBIM-team-backup-${today()}.json`); };
+  const bm = $('#bkm'); if (bm) bm.onclick = async () => { for (const m of db.minutes || []) { const r = await store.get(`data/minutes/${m.id}.html`); if (r.text) exportDoc(m.title, r.text); } };
+  if ((q.tab || 'general') === 'log') loadLog();
+};
+function dl(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+async function loadLog() {
+  try {
+    const L = await store.log(100);
+    $('#sbody').innerHTML = `<div class="card"><div class="ch">${ic('history', 'ic')} آخر 100 تغيير<span class="sp"></span><span class="muted" style="font-size:12.5px">كل تعديل باسم صاحبه</span></div><div class="feed">${L.map(c => { const [who, ...r] = c.msg.split(': '); const w = r.length ? who : '';
+      return `<div class="fi" style="cursor:default">${w ? av(w, 32) : ic('history')}<div class="b"><div class="h">${w ? `<span class="nm">${esc(w)}</span>` : ''}<span class="tm">${esc(stamp(c.at))}</span></div><div class="t">${esc(r.length ? r.join(': ') : c.msg)}</div></div></div>`; }).join('') || '<div class="empty">ما فيه سجل</div>'}</div></div>`;
+  } catch (e) { $('#sbody').innerHTML = `<div class="card empty">${esc(errMsg(e))}</div>`; }
+}
