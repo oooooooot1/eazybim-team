@@ -373,6 +373,85 @@ async function accountFor(m, mode) {
     };
   });
 }
+/* حسابات الكل بضغطة: اسم مستخدم + كلمة مرور مؤقتة لكل واحد، وأول ما يدخل يُجبر يضيف إيميله ويغيّر كلمة المرور */
+const USUG = { 'أبو يوسف': 'abuyousef', 'ماهر اليماني': 'maher', 'يوني': 'yoni', 'لؤي الحجي': 'luay', 'أبو آدم': 'abuadam', 'أسامة بشير': 'osama' };
+function bulkAccounts() {
+  const L = rawM().filter(m => m.name !== me);
+  modal(`<h2>${ic('shield')} حسابات الكل</h2>
+    <div class="hint" style="margin-bottom:10px">لكل واحد اسم مستخدم وكلمة مرور مؤقتة. أول ما يدخل، النظام يجبره يضيف إيميله ويغيّر كلمة المرور. اللي عنده حساب ما ينلمس إلا لو أشّرت عليه (تنعطى له كلمة مرور جديدة).</div>
+    <div class="scroll-x"><table class="tbl"><thead><tr><th></th><th>الاسم</th><th>اسم المستخدم</th><th>الحالة</th></tr></thead><tbody>
+    ${L.map(m => `<tr><td><input type="checkbox" data-bk="${m.id}" ${m.username ? '' : 'checked'}></td><td>${ownerCell(m.name)}</td><td><input data-bu="${m.id}" value="${esc(m.username || USUG[m.name] || ('user' + String(m.id).replace(/\D/g, '')))}" style="direction:ltr;max-width:180px"></td><td>${m.username ? '<span class="pill green">عنده حساب</span>' : '<span class="pill grey">بدون حساب</span>'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="acts"><button class="btn" id="bkGo">${ic('check', 'sm')} سوِّ الحسابات</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
+    $('#cx').onclick = close;
+    $('#bkGo').onclick = async () => {
+      const pick = L.filter(m => $(`[data-bk="${m.id}"]`).checked).map(m => ({ m, u: normU($(`[data-bu="${m.id}"]`).value) }));
+      if (!pick.length) return toast('أشّر على واحد على الأقل', true);
+      if (pick.some(x => !/^[a-z0-9._-]{3,}$/.test(x.u))) return toast('اسم المستخدم: 3 أحرف إنجليزية أو أرقام على الأقل', true);
+      if (new Set(pick.map(x => x.u)).size !== pick.length) return toast('فيه اسمين مستخدم متكررين', true);
+      if (DEMO) { close(); return bulkResult(pick.map(x => ({ ...x, p: genPw() }))); }
+      $('#bkGo').disabled = true; $('#bkGo').textContent = 'يجهّز…';
+      const done = [];
+      try {
+        for (const x of pick) {
+          const np = await uPath(x.u), ex = await authGet(np), own = x.m.username && x.u === x.m.username;
+          if (ex && !own) throw new Error(`اسم المستخدم «${x.u}» مأخوذ`);
+          const p = genPw();
+          await authPut(np, await userBlob(p, { k: SES.k, member: x.m.name, u: x.u }), ex ? ex.sha : undefined, 'حساب جديد');
+          if (x.m.username && !own) { const op = await uPath(x.m.username), of = await authGet(op); if (of) await authDel(op, of.sha, 'تغيير اسم مستخدم'); }
+          done.push({ ...x, p });
+        }
+      } catch (e) { toast(e.status ? errMsg(e) : e.message, true); }
+      if (done.length) await mutate('members', arr => done.forEach(x => { const a = arr.find(y => y.id === x.m.id); if (a) { a.username = x.u; a.mustReset = true; } }), `سوّى حسابات: ${done.map(x => x.m.name).join('، ')}`);
+      close(); if (done.length) bulkResult(done); render();
+    };
+  }, true);
+}
+function bulkResult(list) {
+  const url = location.origin + location.pathname.replace(/index\.html$/, '');
+  const one = x => `هلا ${x.m.name}،\nهذا دخولك لنظام فريق eazyBIM:\n${url}\nاسم المستخدم: ${x.u}\nكلمة المرور: ${x.p}\nأول ما تدخل بيطلب منك إيميلك وكلمة مرور جديدة.`;
+  const all = list.map(one).join('\n\n— — —\n\n');
+  modal(`<h2>${ic('check')} جاهزة: ${list.length} حساب</h2>
+    <div class="lockbar" style="margin:0 0 12px">${ic('alert')} كلمات المرور تطلع هالمرة بس، وما تنحفظ في أي مكان. انسخها الحين وأرسل لكل واحد رسالته بالخاص.</div>
+    <div class="scroll-x"><table class="tbl"><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>كلمة المرور المؤقتة</th><th></th></tr></thead><tbody>
+    ${list.map((x, i) => `<tr><td>${ownerCell(x.m.name)}</td><td style="direction:ltr;text-align:right;font-weight:800">${esc(x.u)}</td><td style="direction:ltr;text-align:right;font-family:Consolas,monospace;font-weight:800">${esc(x.p)}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-c1="${i}">نسخ رسالته</button> <a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(one(x))}">واتساب</a></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="acts"><button class="btn" id="cAll">نسخ الكل</button><span class="sp"></span><button class="btn ghost" id="cx">تم، نسختها</button></div>`, close => {
+    const cp = async t => { try { await navigator.clipboard.writeText(t); toast('انسخ'); } catch { toast('ما قدرت أنسخ، ظلّلها وانسخها بيدك', true); } };
+    $$('[data-c1]').forEach(b => b.onclick = () => cp(one(list[+b.dataset.c1])));
+    $('#cAll').onclick = () => cp(all);
+    $('#cx').onclick = async () => { if (await confirmBox('متأكد إنك نسختها؟ ما تطلع مرة ثانية.', 'إيه، نسختها')) close(); else bulkResult(list); };
+  }, true);
+}
+/* أول دخول: إيميل + كلمة مرور جديدة، ما تنقفل النافذة لين يخلّص */
+function firstLogin() {
+  const m = meM(); if (!m.mustReset || firstLogin.on) return; firstLogin.on = true;
+  modal(`<h2>${ic('shield')} أهلًا ${esc(me)}، أول دخول</h2>
+    <div class="hint" style="margin-bottom:12px">قبل ما تبدأ: أضف إيميلك، وغيّر كلمة المرور المؤقتة لكلمة مرور خاصة فيك.</div>
+    <label class="fl">إيميلك<input id="fl_e" type="email" dir="ltr" placeholder="name@example.com" value="${esc(m.email || '')}"></label>
+    <label class="fl">كلمة المرور الجديدة<input id="fl_p" type="password" dir="ltr" autocomplete="new-password"></label>
+    <label class="fl">أكّد كلمة المرور<input id="fl_p2" type="password" dir="ltr" autocomplete="new-password"></label>
+    <div class="hint">8 أحرف أو أكثر، فيها أرقام وحروف.</div>
+    <div class="acts"><button class="btn" id="flGo">${ic('check', 'sm')} حفظ وابدأ</button><span class="sp"></span><button class="btn ghost" id="flOut">خروج</button></div>`, close => {
+    const M = $('#modal'); M.onmousedown = null; document.onkeydown = null;
+    $('#flOut').onclick = () => logout();
+    $('#flGo').onclick = async () => {
+      const e = $('#fl_e').value.trim(), p = $('#fl_p').value;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) return toast('اكتب إيميل صحيح', true);
+      if (!pwOk(p)) return toast('كلمة المرور: 8 أحرف أو أكثر، فيها أرقام وحروف', true);
+      if (p !== $('#fl_p2').value) return toast('تأكيد كلمة المرور ما يطابق', true);
+      $('#flGo').disabled = true;
+      try {
+        if (!DEMO) {
+          const path = await uPath(SES.u), f = await authGet(path); if (!f) throw new Error('حسابك موقوف');
+          await authPut(path, await userBlob(p, { k: SES.k, member: me, u: SES.u }), f.sha, 'أول دخول: كلمة مرور جديدة');
+        }
+        await mutate('members', arr => { const a = arr.find(x => x.name === me); if (a) { a.email = e; delete a.mustReset; } }, 'أول دخول: أضاف إيميله');
+        firstLogin.on = false; close(); toast('أهلًا فيك، حسابك جاهز'); render();
+      } catch (er) { $('#flGo').disabled = false; toast(er.status ? errMsg(er) : er.message, true); }
+    };
+  });
+}
 function renewToken() {
   if (DEMO) return toast('في وضع التجربة ما فيه مفتاح');
   modal(`<h2>${ic('shield')} تجديد مفتاح GitHub</h2><div class="hint" style="margin-bottom:10px">لما المفتاح ينتهي أو تبي تبدّله: سوِّ مفتاح جديد بنفس الطريقة (المستودعين ${CFG.repo} و${AUTH.repo}، Contents: Read and write) وحطه هنا. الحسابات تبقى زي ما هي.</div>

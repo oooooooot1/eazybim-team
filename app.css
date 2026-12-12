@@ -749,3 +749,6 @@ body.docbig .desk{padding:20px 12px 40px}
   .dash2 .gantt2 .gb{top:50%;transform:translateY(-50%);height:34px;border-radius:18px;font-size:13px;padding:0 14px}
   .a-orders .feed.tick{max-height:none;flex:1}
 }
+
+/* v25: أول دخول */
+.fl{display:block;font-weight:700;font-size:14px;margin:10px 0 4px}.fl input{display:block;width:100%;margin-top:4px}

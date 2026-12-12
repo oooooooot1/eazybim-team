@@ -673,7 +673,7 @@ const PERMS = [
   ['الإعدادات', (a, sc) => a === 'super' && sc === 'الإدارة' ? 1 : 0],
 ];
 function pTeam() {
-  return `${ph('team', 'الفريق والصلاحيات', 'مين مسؤول عن وش، وكل واحد وش يقدر يسوي', isSuper() ? `<button class="btn" id="addM">${ic('plus')} شخص جديد</button>` : '')}
+  return `${ph('team', 'الفريق والصلاحيات', 'مين مسؤول عن وش، وكل واحد وش يقدر يسوي', isSuper() ? `<button class="btn ghost" id="bulkA">${ic('shield')} حسابات الكل</button> <button class="btn" id="addM">${ic('plus')} شخص جديد</button>` : '')}
   <div class="people">${db.members.map(m => { const T = (db.tasks || []).filter(t => t.owner === m.name);
     return `<div class="card pc"><div class="top" ${canProfile(m.name) ? `data-go="member?n=${encodeURIComponent(m.name)}" style="cursor:pointer" title="الملف الشخصي"` : ''}>${av(m.name)}<div style="flex:1;min-width:0"><div class="nm">${esc(m.name)}</div><div class="muted" style="font-size:13px">${esc(m.role)}${m.team ? ' · ' + esc(m.team) : ''}</div>
       <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap"><span class="pill ${m.access === 'super' ? 'navy' : m.access === 'admin' ? '' : 'grey'}">${ic('shield', 'sm')} ${esc(roleLabel(m))}</span>${activeToday(m.name) ? '<span class="pill green">نشط اليوم</span>' : ''}${isSuper() ? (m.username ? `<span class="pill grey" dir="ltr">@${esc(m.username)}</span>` : '<span class="pill amber">بدون حساب</span>') : ''}</div></div></div>
@@ -685,6 +685,7 @@ function pTeam() {
 }
 pTeam.bind = () => {
   const a = $('#addM'); if (a) a.onclick = () => memberModal();
+  const ba = $('#bulkA'); if (ba) ba.onclick = bulkAccounts;
   $$('[data-em]').forEach(b => b.onclick = () => memberModal(b.dataset.em));
   $$('[data-nt]').forEach(b => b.onclick = ev => { ev.stopPropagation(); taskModal(null, { owner: b.dataset.nt, orderType: b.dataset.nt !== me ? 'أمر' : '', team: ((db.members || []).find(m => m.name === b.dataset.nt) || {}).team || '' }); });
   $$('[data-ac]').forEach(b => b.onclick = () => { const [id, mode] = b.dataset.ac.split(':'); accountFor(db.members.find(m => m.id === id), mode); });

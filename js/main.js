@@ -3,7 +3,7 @@
 async function boot() {
   if (!DEMO) lastHead = await GH.head().catch(() => '');
   await loadAll();
-  parseRoute(); render(); chatTick(); permCard();
+  parseRoute(); render(); chatTick(); permCard(); firstLogin();
 }
 async function refresh(manual, knownHead) {
   if (!manual && editorBusy()) return;
