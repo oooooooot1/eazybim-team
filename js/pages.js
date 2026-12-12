@@ -237,7 +237,6 @@ function qaBox(OL) {
   const seg = (k, L) => `<div class="seg" data-seg="${k}">${L.map(x => `<button type="button" class="${v[k] === x ? 'on' : ''}" data-sv="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
   return `<div class="qa" id="qa">
     <div class="qrow"><input id="qaT" placeholder="اكتب المهمة أو الملاحظة أو الاقتراح… واضغط Enter" value="${esc(v.title || '')}" autocomplete="off">
-      <input id="qaSec" list="dl_qsec" placeholder="القسم" value="${esc(v.section || '')}" autocomplete="off"><datalist id="dl_qsec">${(S().sections || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <select id="qaP" title="الأولوية">${opts(PRIS().map(p => p.name), v.priority, false)}</select>
       <select id="qaSt" title="الحالة">${opts(QST, v.status, false)}</select>
       ${LST.length > 1 ? `<select id="qaO" title="لمين؟">${LST.map(n => `<option value="${esc(n)}" ${own === n ? 'selected' : ''}>${n === me ? 'لي أنا' : 'لـ ' + esc(n)}</option>`).join('')}</select>` : ''}
@@ -280,7 +279,7 @@ pTasks.bind = () => {
 function bindQA() {
   const box = $('#qa'); if (!box) return;
   const put = (k, v) => { if (v === '' || v == null) delete QA[k]; else QA[k] = v; };
-  Object.entries({ qaT: 'title', qaSec: 'section', qaP: 'priority', qaSt: 'status', qaO: 'owner', qaDt: 'details', qaD: 'due', qaDu: 'duration', qaC: 'cost', qaN: 'note' }).forEach(([id, k]) => { const e = $('#' + id); if (e) e.oninput = e.onchange = () => put(k, e.value.trim() && !(k === 'owner' && e.value === me) ? e.value : ''); });
+  Object.entries({ qaT: 'title', qaP: 'priority', qaSt: 'status', qaO: 'owner', qaDt: 'details', qaD: 'due', qaDu: 'duration', qaC: 'cost', qaN: 'note' }).forEach(([id, k]) => { const e = $('#' + id); if (e) e.oninput = e.onchange = () => put(k, e.value.trim() && !(k === 'owner' && e.value === me) ? e.value : ''); });
   $$('[data-seg]', box).forEach(sg => $$('button', sg).forEach(b => b.onclick = () => { const k = sg.dataset.seg, on = QA[k] === b.dataset.sv; put(k, on ? '' : b.dataset.sv); $$('button', sg).forEach(x => x.classList.toggle('on', !on && x === b)); }));
   $('#qaMore').onclick = () => { QA._more = !QA._more; if (!QA._more) delete QA._more; $('.qmore', box).hidden = !QA._more; $('#qaMore').classList.toggle('on', !!QA._more); };
   box.addEventListener('focusout', () => setTimeout(() => { if (!box.contains(document.activeElement) && refresh.dirty) { refresh.dirty = false; render.keep = true; render(); } }, 0));
@@ -360,19 +359,19 @@ function taskModal(id, preset = {}) {
   ];
   const F2 = [
     [{ k: 'type', l: 'التصنيف', t: 'sel', o: withV(S().types, 'type'), add: 'types' }, { k: 'phase', l: 'المرحلة', t: 'sel', o: (S().phases || []).map(p => [p.id, p.name]), add: 'phases' }, { k: 'team', l: 'الفريق', t: 'sel', o: withV(S().teams, 'team'), add: 'teams' }],
-    [{ k: 'section', l: 'القسم', t: 'sel', o: withV(S().sections, 'section'), add: 'sections' }, { k: 'reviewOn', l: 'موعد مراجعة التأجيل', t: 'date' }, { k: 'beforeLaunch', l: 'لازم تخلص قبل الإطلاق', t: 'chk' }],
+    [{ k: 'reviewOn', l: 'موعد مراجعة التأجيل', t: 'date' }, { k: 'beforeLaunch', l: 'لازم تخلص قبل الإطلاق', t: 'chk' }],
   ];
   const FA = [...F, ...F2];
   let cl = JSON.parse(JSON.stringify(v.checklist || []));
   const open = t && !isClosed(t) && !ro, ext = [[1, 'يوم'], [2, 'يومين'], [3, '3 أيام'], [7, 'أسبوع']];
   modal(`<h2>${ic('tasks')} ${t ? 'المهمة' : 'مهمة جديدة'} ${t ? stPill(t.status) : ''}${t && tState(t) === 'late' ? '<span class="pill red">متأخرة</span>' : ''}${ro && t ? '<span class="pill grey">للعرض بس</span>' : ''}</h2>
     <div class="${ro ? 'ro' : ''}">${form(F, v)}
-    <details class="fmore" ${v.type || v.phase || v.section || v.beforeLaunch ? 'open' : ''}><summary>التصنيف والمرحلة والقسم</summary>${form(F2, v)}</details>
+    <details class="fmore" ${v.type || v.phase || v.beforeLaunch ? 'open' : ''}><summary>التصنيف والمرحلة</summary>${form(F2, v)}</details>
     <label class="l">قائمة التحقق</label><div id="cl"></div>${ro ? '' : `<button class="btn ghost sm" id="clAdd">${ic('plus', 'sm')} بند</button>`}</div>
     ${t ? `<div style="margin-top:18px"><label class="l">${ic('msg', 'sm')} التعليقات (${(t.comments || []).length})</label><div id="cms">${cmList(t)}</div>
       ${ro ? '' : `<div style="display:flex;gap:8px;margin-top:8px"><input id="cmT" placeholder="اكتب تعليق… واذكر أحد بـ @"><button class="btn sm" id="cmS">إرسال</button></div><div class="chips" style="margin:6px 0 0">${names().filter(n => n !== me).map(n => `<button class="btn ghost sm" data-at="${esc(n)}">@${esc(n)}</button>`).join('')}</div>`}</div>` : ''}
     ${t ? hist(t) + (t.source ? `<div class="hist" style="border:0;margin:0;padding:0">المصدر: ${esc(t.source)}</div>` : '') : ''}
-    ${open ? `<div class="donebar"><button class="btn okb" id="dn">${ic('check', 'sm')} خلصت</button><span class="sp"></span><span class="lb">ما خلصت؟ تحتاج وقت:</span>${ext.map(([n, l]) => `<button class="btn ghost sm" data-ext="${n}">+ ${l}</button>`).join('')}</div>` : ''}
+    ${open ? `<div class="donebar"><button class="btn okb" id="dn">${ic('check', 'sm')} خلصت</button><span class="sp"></span><span class="dlb">ما خلصت؟ تحتاج وقت:</span>${ext.map(([n, l]) => `<button class="btn ghost sm" data-ext="${n}">+ ${l}</button>`).join('')}</div>` : ''}
     ${t && !ro && isClosed(t) ? `<div class="donebar"><button class="btn ghost sm" id="reo">${ic('refresh', 'sm')} رجّعها مفتوحة</button></div>` : ''}
     <div class="acts">${ro ? '' : `<button class="btn" id="sv">${ic('save', 'sm')} حفظ</button>`}<button class="btn ghost" id="cx">${ro ? 'إغلاق' : 'إلغاء'}</button><span class="sp"></span>
       ${t && canDel(t) ? `<button class="btn danger sm" id="del">${ic('trash', 'sm')} حذف</button>` : ''}</div>`, close => {

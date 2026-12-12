@@ -615,7 +615,7 @@ select.isel.st-orange{color:#C2410C;background-color:#FFF4EC}select.isel.st-teal
 .fmore{margin:4px 0 12px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
 .fmore summary{cursor:pointer;font-weight:800;color:var(--ink2);font-size:13.5px}
 .donebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;padding:12px;border-radius:14px;background:#F4F8FE;border:1px solid #DCE8F7}
-.donebar .lb{font-weight:800;color:var(--ink2);font-size:13px}
+.donebar .dlb{font-weight:800;color:var(--ink2);font-size:13px}
 .btn.okb{background:#16A34A;color:#fff;height:42px;padding:0 22px;font-size:15px}
 .btn.okb:hover{background:#15803D}
 @media (max-width:860px){.qrow{flex-wrap:wrap}.qrow #qaT{flex-basis:100%}.qrow #qaSec,.qrow select{flex:1;min-width:0}.qmore{grid-template-columns:1fr 1fr}}
