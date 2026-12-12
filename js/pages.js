@@ -117,7 +117,7 @@ function teamBoard(team, title, mgrL, spL, full) {
   const M = (db.members || []).filter(m => m.team === team);
   let mg = M.filter(m => /مدير/.test(m.role || '')); if (!mg.length) mg = M.filter(m => m.access === 'super').slice(0, 1);
   const sp = M.filter(m => !mg.includes(m)), un = (db.tasks || []).filter(t => !t.owner && t.team === team && isOpen(t));
-  return `<div class="card tboard"><div class="tbh"><div class="h">${ic('team', 'ic')} ${esc(title)}</div><span class="sp"></span>${un.length && !full ? `<a class="unown" data-go="${team === 'التسويق' ? 'mkt' : 'tech'}">${un.length} بدون مسؤول</a>` : ''}${!full ? `<a class="btn sm ghost" data-go="${team === 'التسويق' ? 'mkt' : 'tech'}">افتح الصفحة</a>` : ''}${canEdit() && (isSuper() || myTeam() === team) ? `<button class="btn sm" data-nb="${esc(team)}">${ic('plus', 'sm')} مهمة</button>` : ''}</div>
+  return `<div class="card tboard"><div class="tbh"><div class="h">${ic('team', 'ic')} ${esc(title)}</div></div>
     <div class="tcols">${tcol(mgrL, mg, team, full ? Infinity : 5)}${tcol(spL, sp, team, full ? Infinity : 5)}</div>${full && un.length ? `<div class="unbox"><div class="tch"><b>بدون مسؤول في الفريق</b><span class="cnt">${un.length}</span></div><div class="tsub">وزّعها: افتح المهمة واختر لمين</div><div class="tlist ungrid">${sortTasks(un).map(t => tcard(t)).join('')}</div></div>` : ''}</div>`;
 }
 function tcol(lbl, mem, team, lim = 5) {
@@ -157,7 +157,7 @@ function teamPage(k) {
 const pMkt = () => teamPage('mkt'), pTech = () => teamPage('tech');
 pMkt.bind = pTech.bind = () => pHome.bind();
 Object.assign(IC, {
-  mega: '<path d="M3 10.5v3a1 1 0 0 0 1 1h2l5 4V5.5l-5 4H4a1 1 0 0 0-1 1Z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M17.8 6.5a7.5 7.5 0 0 1 0 11"/>',
+  mega: '<path d="M3.5 20.5h17"/><path d="M5 16.5l4.5-5 3.5 3 6-7"/><path d="M15 7.5h4v4"/>',
   code: '<path d="m8.5 7-5 5 5 5"/><path d="m15.5 7 5 5-5 5"/><path d="m13.5 4.5-3 15"/>',
 });
 function homeTabs() {
