@@ -71,7 +71,7 @@ function pMinutes() {
       <div class="docbar"><input id="dTitle" value="${esc(m.title)}" style="width:auto;min-width:220px;padding:4px 10px;font-weight:800;color:var(--navy)" title="اسم المحضر">
         ${canWriteItem(m) && audOpts().length > 1 ? `<select id="dAud" title="لمين المحضر؟" style="width:auto;padding:4px 8px">${audOpts().map(([v, l]) => `<option value="${esc(v)}" ${audOf(m) === v ? 'selected' : ''}>لـ ${esc(l)}</option>`).join('')}</select>` : `<span class="pill grey">لـ ${esc(AUDL[audOf(m)] || audOf(m))}</span>`}
         <span id="dSt">…</span><span id="dWc"></span><span class="sp"></span>
-        <span class="lgd"><span style="color:#EE0000">● تم</span><span style="color:#0070C0">● قيد العمل</span><span style="color:#111">● عام / لسه</span><span style="background:#FFE066;padding:0 6px;border-radius:5px">يحتاج تركيز</span></span>
+        <span class="lgd"><span style="color:#EE0000">● تم</span><span style="color:#0070C0">● قيد العمل</span><span style="color:#111">● عام / لسه</span><span style="background:#FFE066;padding:0 6px;border-radius:8px">يحتاج تركيز</span></span>
         <input id="dFind" type="search" placeholder="ابحث في المحضر" style="width:170px;padding:4px 10px" value="${esc(q.find || '')}">
         ${canDel(m) ? `<button class="btn ghost sm" id="dDel" title="حذف المحضر">${ic('trash', 'sm')}</button>` : ''}</div>
       <div class="desk"><div class="paper" id="paper" contenteditable="false" spellcheck="false"><div class="empty">يحمّل المحضر…</div></div></div>`

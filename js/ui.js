@@ -115,6 +115,8 @@ function pwEyes() {
 }
 new MutationObserver(pwEyes).observe(document.documentElement, { childList: true, subtree: true });
 
+/* أي زر مقفول: الضغط عليه يقول السبب بدل ما يسكت */
+document.addEventListener('click', e => { const l = e.target.closest('[data-lock]'); if (!l) return; e.preventDefault(); e.stopPropagation(); toast(l.dataset.lock); }, true);
 const PAGES = () => ({ home: pHome, mkt: pMkt, tech: pTech, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, member: pMember, files: pFiles, settings: pSettings, account: pAccount });
 function render() {
   if (!db.members) return; project();
@@ -250,7 +252,7 @@ function notes() {
 }
 function bellPop(anchor) {
   const n = notes();
-  popOver(anchor, `<h4>التنبيهات ${n.length ? `(${n.length})` : ''}</h4>${n.length ? n.slice(0, 40).map((x, i) => `<div class="pi ${x.fresh ? 'new' : ''}" data-n="${i}">${ic(x.icon)}<div style="font-size:13.5px">${x.text}</div></div>`).join('') : '<div class="empty">ما فيه شي جديد</div>'}`, p => {
+  popOver(anchor, `<h4>التنبيهات ${n.length ? `(${n.length})` : ''}</h4>${n.length ? n.slice(0, 40).map((x, i) => `<div class="pi ${x.fresh ? 'new' : ''}" data-n="${i}">${ic(x.icon)}<div style="font-size:13px">${x.text}</div></div>`).join('') : '<div class="empty">ما فيه شي جديد</div>'}`, p => {
     $$('[data-n]', p).forEach(e => e.onclick = () => { closePop(); n[+e.dataset.n].open(); });
   });
   localStorage.setItem('ez_seen_' + me, nowStamp());
@@ -266,7 +268,7 @@ function searchPop(inp) {
   (db.minutes || []).length && R.push([ic('search'), `ابحث عن «${esc(s)}» داخل المحاضر`, () => go('minutes', { id: (db.minutes[0] || {}).id, find: s })]);
   (db.files || []).filter(f => has(f.name) || has(f.note)).slice(0, 5).forEach(f => R.push([ic('files'), esc(f.name), () => go('files', { s })]));
   (db.members || []).filter(m => has(m.name) || has(m.role)).forEach(m => R.push([ic('user'), `${esc(m.name)} <span class="muted">· ${esc(m.role)}</span>`, () => go('tasks', { tab: 'all', owner: m.name })]));
-  const p = popOver(inp, `<h4>نتائج «${esc(s)}»</h4>${R.length ? R.map((r, i) => `<div class="pi" data-r="${i}">${r[0]}<div style="font-size:13.5px">${r[1]}</div></div>`).join('') : '<div class="empty">ما لقيت شي</div>'}`, p => {
+  const p = popOver(inp, `<h4>نتائج «${esc(s)}»</h4>${R.length ? R.map((r, i) => `<div class="pi" data-r="${i}">${r[0]}<div style="font-size:13px">${r[1]}</div></div>`).join('') : '<div class="empty">ما لقيت شي</div>'}`, p => {
     $$('[data-r]', p).forEach(e => e.onclick = () => { closePop(); inp.value = ''; R[+e.dataset.r][2](); });
   });
   p.style.width = Math.max(380, inp.offsetWidth) + 'px';
@@ -398,11 +400,11 @@ function pAccount() {
   return `${ph('user', 'حسابي', 'بياناتك الشخصية ودخولك وتفضيلاتك')}
   <div class="acc">
     <div class="card"><div class="ch">${ic('user', 'ic')} الملف الشخصي</div>
-      <div class="pf"><label class="avpick" title="غيّر الصورة">${big}<span class="cam">${ic('upload', 'sm')}</span><input type="file" accept="image/*" id="accPh" hidden></label><div><b style="font-size:19px;color:var(--navy)">${esc(me)}</b><div class="muted">${esc(ACC.role)}${m.team ? ' · ' + esc(m.team) : ''}</div>
+      <div class="pf"><label class="avpick" title="غيّر الصورة">${big}<span class="cam">${ic('upload', 'sm')}</span><input type="file" accept="image/*" id="accPh" hidden></label><div><b style="font-size:20px;color:var(--navy)">${esc(me)}</b><div class="muted">${esc(ACC.role)}${m.team ? ' · ' + esc(m.team) : ''}</div>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn ghost sm" id="accPhB">${ic('upload', 'sm')} ${ACC.photo ? 'غيّر الصورة' : 'حط صورة'}</button>${ACC.photo ? `<button class="btn ghost sm" id="accPx">شيل الصورة</button>` : ''}</div></div></div>
       <div class="g2"><div class="field"><label class="l">الاسم</label><input id="accName" value="${esc(ACC.name ?? me)}" maxlength="40"><div class="hint">لو غيّرته، يتغيّر في كل المهام والقرارات والمحادثات.</div></div>
         <div class="field"><label class="l">المسمّى الوظيفي</label><input id="accRole" value="${esc(ACC.role)}"></div></div>
-      <div class="g2"><div class="field"><label class="l">العضوية (الصلاحية)</label><div class="ro-v"><span class="pill ${access() === 'super' ? 'navy' : access() === 'admin' ? '' : 'grey'}">${esc(roleLabel(meM()))}</span>${isSuper() ? ' <a data-go="team" style="font-size:12.5px">تتغيّر من «الفريق والصلاحيات»</a>' : ''}</div></div>
+      <div class="g2"><div class="field"><label class="l">العضوية (الصلاحية)</label><div class="ro-v"><span class="pill ${access() === 'super' ? 'navy' : access() === 'admin' ? '' : 'grey'}">${esc(roleLabel(meM()))}</span>${isSuper() ? ' <a data-go="team" style="font-size:13px">تتغيّر من «الفريق والصلاحيات»</a>' : ''}</div></div>
         <div class="field"><label class="l">الفريق</label><div class="ro-v">${esc(m.team || '—')}</div></div></div>
       <div class="acts" style="margin-top:6px"><button class="btn" id="accSv">${ic('check', 'sm')} حفظ الملف</button></div></div>
 

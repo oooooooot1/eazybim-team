@@ -89,7 +89,7 @@ function hijriNext(test) {
 }
 function feastCard() {
   const ram = hijriNext((m, d) => m === 9 && d === 1), inRam = hijriNext((m) => m === 9), eid = hijriNext((m, d) => (m === 10 && d === 1) || (m === 12 && d === 10));
-  const col = (t, x, ico) => `<div class="fz"><b>${t}</b><small>${ico}</small><div class="fzb">${x ? (x.n ? `<i>${x.n}</i><span>يوم</span>` : '<i style="font-size:18px">اليوم</i>') : '<i>—</i>'}</div><em>${x ? esc(dShort(x.d)) : ''}</em></div>`;
+  const col = (t, x, ico) => `<div class="fz"><b>${t}</b><small>${ico}</small><div class="fzb">${x ? (x.n ? `<i>${x.n}</i><span>يوم</span>` : '<i style="font-size:17px">اليوم</i>') : '<i>—</i>'}</div><em>${x ? esc(dShort(x.d)) : ''}</em></div>`;
   return `<div class="card feast">${col('رمضان', inRam && inRam.n === 0 ? { n: 0, d: today() } : ram, 'بعد')}<span class="sepv"></span>${col('العيد', eid, ic('moon', 'sm'))}</div>`;
 }
 let GOFF = 0;
@@ -145,7 +145,7 @@ function tcard(t, showOwner) {
   const ed = canEdit() && t.owner === me, ts = tState(t), dd = t.due ? `<span class="${ts === 'late' ? 'late' : ''}">${ts === 'late' ? 'متأخرة · ' : ''}${esc(dShort(t.due))}</span>` : '';
   const tags = [t.section, t.kind].filter(Boolean).slice(0, 1).map(x => `<span class="tag">${esc(x)}</span>`).join('');
   return `<div class="tcard ${ts === 'late' ? 'is-late' : ''}" data-task="${t.id}">
-    <button class="cyc ${CYCLS[t.status] || ''}" ${ed ? `data-cyc="${t.id}" title="اضغط عشان تغيّر الحالة"` : `disabled title="${t.owner ? 'الحالة يغيّرها ' + esc(t.owner) + ' بس' : 'بدون مسؤول'}"`}>${esc(CYL[t.status] || t.status)}</button>
+    <button class="cyc ${CYCLS[t.status] || ''}" ${ed ? `data-cyc="${t.id}" title="اضغط عشان تغيّر الحالة"` : `aria-disabled="true" data-lock="${t.owner ? (canEdit() ? 'الحالة يغيّرها ' + esc(t.owner) + ' بس، لأنه صاحب المهمة' : 'ما عندك صلاحية تغيّر الحالة') : 'المهمة بدون مسؤول: حدّد لها مسؤول أول'}"`}>${esc(CYL[t.status] || t.status)}</button>
     <div class="tb"><div class="tt">${esc(t.title)}</div><div class="tm">${tags}${dd}${showOwner && t.owner ? `<span>${esc(t.owner)}</span>` : ''}${priRank(t.priority) <= 1 ? `<span style="color:${priOf(t.priority).color}">${esc(t.priority)}</span>` : ''}</div></div>
     ${ed ? `<span class="pen" title="تعديل">${ic('edit', 'sm')}</span>` : ''}</div>`;
 }
@@ -167,8 +167,8 @@ function archive(team, who) {
   const own = [...new Set(all.map(t => t.owner).filter(Boolean))];
   return `<div class="card arch" id="arch"><div class="ch">${ic('history', 'ic')} أرشيف المهام <span class="muted" style="font-weight:700;font-size:13px">كل ${who ? 'مهامه' : 'مهام الفريق'} من البداية (${all.length})</span></div>
     <div class="tabs">${Object.entries(ATABS).map(([k, [l, f]]) => `<button data-at="${k}" class="${tab === k ? 'on' : ''}">${l}<span class="c">${all.filter(f).length}</span></button>`).join('')}</div>
-    <div class="chips"><input type="search" id="aq" placeholder="ابحث في الأرشيف…" value="${esc(q.aq || '')}">${own.length > 1 && !who ? `<select id="ao" style="width:auto"><option value="">كل الأشخاص</option>${own.map(n => `<option ${q.ao === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}<span style="flex:1"></span><span class="muted" style="font-size:12.5px">${L.length} مهمة</span></div>
-    ${L.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th>المهمة</th><th>المسؤول</th><th>الحالة</th><th>التاريخ</th><th></th></tr></thead><tbody>${L.slice(0, lim).map(t => `<tr class="rw" data-task="${t.id}"><td><div class="tt" style="font-weight:700">${esc(t.title)}</div><div class="muted" style="font-size:11.5px">${esc(t.id)}${t.doneAt ? ' · خلصت ' + esc(dShort(t.doneAt)) : ''}</div></td><td>${ownerCell(t.owner)}</td><td>${stPill(t.status)}</td><td style="white-space:nowrap">${esc(dShort(act_(t)))}</td><td>${isClosed(t) && canTouch(t) ? `<button class="btn ghost sm" data-reo="${t.id}">${ic('refresh', 'sm')} رجّعها</button>` : ''}</td></tr>`).join('')}</tbody></table></div>${L.length > lim ? `<button class="btn ghost fullb" id="amore">عرض ${Math.min(30, L.length - lim)} زيادة (باقي ${L.length - lim})</button>` : ''}` : '<div class="empty">ما فيه مهام هنا</div>'}</div>`;
+    <div class="chips"><input type="search" id="aq" placeholder="ابحث في الأرشيف…" value="${esc(q.aq || '')}">${own.length > 1 && !who ? `<select id="ao" style="width:auto"><option value="">كل الأشخاص</option>${own.map(n => `<option ${q.ao === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}<span style="flex:1"></span><span class="muted" style="font-size:13px">${L.length} مهمة</span></div>
+    ${L.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th>المهمة</th><th>المسؤول</th><th>الحالة</th><th>التاريخ</th><th></th></tr></thead><tbody>${L.slice(0, lim).map(t => `<tr class="rw" data-task="${t.id}"><td><div class="tt" style="font-weight:700">${esc(t.title)}</div><div class="muted" style="font-size:12px">${esc(t.id)}${t.doneAt ? ' · خلصت ' + esc(dShort(t.doneAt)) : ''}</div></td><td>${ownerCell(t.owner)}</td><td>${stPill(t.status)}</td><td style="white-space:nowrap">${esc(dShort(act_(t)))}</td><td>${isClosed(t) && canTouch(t) ? `<button class="btn ghost sm" data-reo="${t.id}">${ic('refresh', 'sm')} رجّعها</button>` : ''}</td></tr>`).join('')}</tbody></table></div>${L.length > lim ? `<button class="btn ghost fullb" id="amore">عرض ${Math.min(30, L.length - lim)} زيادة (باقي ${L.length - lim})</button>` : ''}` : '<div class="empty">ما فيه مهام هنا</div>'}</div>`;
 }
 function bindArchive() {
   const keep = p => { const y = scrollY; setQ(p); requestAnimationFrame(() => scrollTo(0, y)); };
@@ -208,7 +208,7 @@ function homeTabs() {
 }
 const backlog = t => t.status === 'مقترحة' || t.status === 'مؤجلة' || (t.status === 'لم تبدأ' && !t.owner && !t.due);
 function phaseList() {
-  return (S().phases || []).map(p => { const pr = phaseProgress(p); return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;gap:10px;align-items:center;font-weight:800"><i style="width:10px;height:10px;border-radius:50%;background:${esc(p.color)}"></i>${esc(p.name)}<span class="sp" style="flex:1"></span><span class="muted" style="font-size:12.5px">${esc(dShort(p.start))} ← ${esc(dShort(p.end))}</span><b>${pr.pct}%</b></div><div class="bar" style="margin-top:6px;height:8px"><i style="width:${pr.pct}%;background:${esc(p.color)}"></i></div></div>`; }).join('') || '<div class="empty">ما فيه مراحل</div>';
+  return (S().phases || []).map(p => { const pr = phaseProgress(p); return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;gap:10px;align-items:center;font-weight:800"><i style="width:10px;height:10px;border-radius:50%;background:${esc(p.color)}"></i>${esc(p.name)}<span class="sp" style="flex:1"></span><span class="muted" style="font-size:13px">${esc(dShort(p.start))} ← ${esc(dShort(p.end))}</span><b>${pr.pct}%</b></div><div class="bar" style="margin-top:6px;height:8px"><i style="width:${pr.pct}%;background:${esc(p.color)}"></i></div></div>`; }).join('') || '<div class="empty">ما فيه مراحل</div>';
 }
 pHome.bind = () => {
   $$('[data-cyc]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const t = db.tasks.find(x => x.id === b.dataset.cyc); if (!t) return; const i = CYC.indexOf(t.status); quickStatus(t.id, CYC[(i + 1) % CYC.length]); });
@@ -284,7 +284,7 @@ function pTasks() {
     ${!sup && myTeam() && mates().length > 1 ? `<div class="scope"><button class="${q.who !== 'team' ? 'on' : ''}" data-who="">${av(me, 24)} مهامي</button><button class="${q.who === 'team' ? 'on' : ''}" data-who="team">${ic('team', 'sm')} فريق ${esc(myTeam())} <span class="muted" style="font-weight:600">(${mates().filter(n => n !== me).map(esc).join('، ')})</span></button></div>` : ''}
     ${sup ? `<div class="scope"><button class="${!q.owner && !q.tm && q.who !== 'all' ? 'on' : ''}" data-who="">${av(me, 24)} مهامي</button><button class="${q.who === 'all' && !q.owner ? 'on' : ''}" data-who="all">${ic('team', 'sm')} الكل</button>${(S().teams || []).filter(tm => names().some(n => teamOf(n) === tm)).map(tm => `<button class="${q.tm === tm ? 'on' : ''}" data-tm="${esc(tm)}">${ic('layers', 'sm')} فريق ${esc(tm)}</button>`).join('')}${names().filter(n => n !== me).map(n => `<button class="${q.owner === n ? 'on' : ''}" data-own="${esc(n)}">${av(n, 24)} ${esc(n)}</button>`).join('')}${noOwner ? `<button class="${q.owner === '—' ? 'on' : ''}" data-own="—">${ic('alert', 'sm')} بدون مسؤول (${noOwner})</button>` : ''}</div>` : ''}
     <div class="tabs">${tabs.map(k => `<button data-tt="${k}" class="${tab === k ? 'on' : ''}">${TTABS[k][0]}<span class="c">${cnt(k)}</span></button>`).join('')}</div>
-    <div class="chips"><input type="search" id="ts" placeholder="ابحث في المهام…" value="${esc(q.s || '')}"><span style="flex:1"></span><span class="muted" style="font-size:12.5px">${list.length} مهمة${filt ? ` · <a id="clr">امسح البحث</a>` : ''}</span></div>
+    <div class="chips"><input type="search" id="ts" placeholder="ابحث في المهام…" value="${esc(q.s || '')}"><span style="flex:1"></span><span class="muted" style="font-size:13px">${list.length} مهمة${filt ? ` · <a id="clr">امسح البحث</a>` : ''}</span></div>
     ${taskTable(list, tab === 'cur' ? 'ما عندك مهام مفتوحة 👌' : 'ما فيه مهام هنا', true)}
   </div>`;
 }
@@ -409,7 +409,7 @@ function taskModal(id, preset = {}) {
     drawCl();
     const sync = () => { const s = $('#f_status').value; $('#w_reviewOn').style.display = s === 'مؤجلة' ? '' : 'none'; $('#w_result').style.display = (s === 'مكتملة' || v.result || $('#w_result').dataset.show) ? '' : 'none'; };
     $('#f_status').onchange = sync; sync();
-    if (t && t.owner !== me) { const fs = $('#f_status'); fs.disabled = true; fs.title = 'الحالة يغيّرها صاحب المهمة بس'; }
+    if (t && t.owner !== me) { const fs = $('#f_status'); fs.disabled = true; fs.title = 'الحالة يغيّرها صاحب المهمة بس'; fs.insertAdjacentHTML('afterend', `<div class="lockhint">🔒 الحالة يغيّرها ${esc(t.owner || 'صاحب المهمة')} بس</div>`); }
     if (!sup) { const o = $('#f_owner'), cur = (t && t.owner) || v.owner || me, L = [...new Set([...(isLead() ? mates() : [me]), cur])]; o.innerHTML = opts(L, cur, false); if (L.length < 2 || ro) o.disabled = true; }
     if (ro) { $$('#modal input,#modal select,#modal textarea').forEach(e => { if (!e.closest('#cmT')) e.disabled = true; }); }
     $('#cx').onclick = close;
@@ -642,9 +642,9 @@ function pLaunch() {
     <div class="card c7"><div class="ch">${ic('layers', 'ic')} تقدّم المراحل</div>${phaseList()}
       ${blockers.length ? `<div class="lockbar" style="margin:12px 0 0">${ic('alert')} ${blockers.length} مهمة لازم تخلص قبل الإطلاق وهي مفتوحة. <a data-go="tasks?tab=cur&bl=1&who=all">شوفها</a></div>` : ''}</div>
     <div class="card c12"><div class="ch">${ic('cal', 'ic')} الجدول الزمني<span class="sp"></span>${ganttNav()}</div>${gantt()}</div>
-    ${grp.map(([p, L]) => `<div class="card c6"><div class="ch"><i style="width:12px;height:12px;border-radius:50%;background:${esc(p.color)}"></i>${esc(p.name)}<span class="sp"></span>${p.start ? `<span class="muted" style="font-size:12.5px">${esc(dShort(p.start))} ← ${esc(dShort(p.end))}</span>` : ''}</div>
+    ${grp.map(([p, L]) => `<div class="card c6"><div class="ch"><i style="width:12px;height:12px;border-radius:50%;background:${esc(p.color)}"></i>${esc(p.name)}<span class="sp"></span>${p.start ? `<span class="muted" style="font-size:13px">${esc(dShort(p.start))} ← ${esc(dShort(p.end))}</span>` : ''}</div>
       ${L.length ? `<table class="tbl"><tbody>${L.map(i => `<tr class="rw" data-li="${i.id}"><td><div class="tt" style="font-weight:700">${esc(i.item)}</div>${i.note ? `<div class="muted" style="font-size:12px">${esc(i.note)}</div>` : ''}</td><td>${ownerCell(i.owner)}</td><td>${i.due ? esc(dShort(i.due)) : '<span class="muted">—</span>'}</td><td>${stPill(i.status === 'تم' ? 'مكتملة' : i.status)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">ما فيه بنود</div>'}
-      ${(db.tasks || []).filter(t => t.phase === p.id && p.id).length ? `<div class="muted" style="font-size:12.5px;margin-top:8px">+ ${(db.tasks || []).filter(t => t.phase === p.id).length} مهمة مربوطة بالمرحلة · <a data-go="tasks?tab=all&who=all&phase=${p.id}">افتحها</a></div>` : ''}</div>`).join('')}
+      ${(db.tasks || []).filter(t => t.phase === p.id && p.id).length ? `<div class="muted" style="font-size:13px;margin-top:8px">+ ${(db.tasks || []).filter(t => t.phase === p.id).length} مهمة مربوطة بالمرحلة · <a data-go="tasks?tab=all&who=all&phase=${p.id}">افتحها</a></div>` : ''}</div>`).join('')}
   </div>`;
 }
 pLaunch.bind = () => { cdStart();
@@ -681,7 +681,7 @@ function pTeam() {
       ${!isSuper() && isLead() && m.team === myTeam() ? `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn soft sm" data-nt="${esc(m.name)}">${ic('plus', 'sm')} مهمة له</button></div>` : ''}${isSuper() ? `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn soft sm" data-nt="${esc(m.name)}">${ic('plus', 'sm')} مهمة له</button><button class="btn ghost sm" data-em="${m.id}">${ic('edit', 'sm')} تعديل</button>${m.username ? `<button class="btn ghost sm" data-ac="${m.id}:reset">كلمة مرور جديدة</button>${m.name !== me ? `<button class="btn ghost sm" data-ac="${m.id}:off">إيقاف الحساب</button>` : ''}` : `<button class="btn soft sm" data-ac="${m.id}:new">${ic('user', 'sm')} سوِّ له حساب</button>`}</div>` : ''}</div>`; }).join('')}</div>
   <div class="card" style="margin-top:18px"><div class="ch">${ic('shield', 'ic')} الصلاحيات</div><div class="scroll-x"><table class="tbl matrix"><thead><tr><th>وش يقدر يسوي</th>${ROLES.map(([a, sc]) => `<th>${esc(roleName(a, sc))}</th>`).join('')}</tr></thead><tbody>
     ${PERMS.map(r => `<tr><td>${esc(r[0])}</td>${ROLES.map(rl => { const x = r[1](...rl); return `<td>${x === 1 ? `<span style="color:var(--green)">${ic('check')}</span>` : x ? `<span style="font-size:12px;font-weight:700">${esc(x)}</span>` : '<span class="muted">—</span>'}</td>`; }).join('')}</tr>`).join('')}
-    ${seeAll() ? `<tr><td><b>مين عنده هالصلاحية الحين</b></td>${ROLES.map(([a, sc]) => `<td style="font-size:12.5px">${db.members.filter(m => (m.access || 'viewer') === a && (a === 'viewer' || scopeOf(m) === sc)).map(m => esc(m.name)).join('، ') || '—'}</td>`).join('')}</tr>` : ''}</tbody></table></div></div>`;
+    ${seeAll() ? `<tr><td><b>مين عنده هالصلاحية الحين</b></td>${ROLES.map(([a, sc]) => `<td style="font-size:13px">${db.members.filter(m => (m.access || 'viewer') === a && (a === 'viewer' || scopeOf(m) === sc)).map(m => esc(m.name)).join('، ') || '—'}</td>`).join('')}</tr>` : ''}</tbody></table></div></div>`;
 }
 pTeam.bind = () => {
   const a = $('#addM'); if (a) a.onclick = () => memberModal();
@@ -702,7 +702,7 @@ function memberModal(id) {
     ${form(F, m ? { ...m, role2: m.access === 'viewer' || !m.access ? 'viewer|' : m.access + '|' + scopeOf(m) } : { role2: 'admin|التسويق' })}
     <div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button><span class="sp"></span>${m && m.name !== me ? `<button class="btn danger sm" id="del">${ic('trash', 'sm')} حذف من الفريق</button>` : ''}</div>`, close => {
     if (m) $('#f_name').readOnly = true;
-    const show = () => { $('#pv').innerHTML = photo ? `<span class="av" style="width:72px;height:72px;background-image:url('${photo}')"></span>` : (m ? `<span class="av" style="width:72px;height:72px;font-size:26px;background:${color(m.name)}">${esc(initial(m.name))}</span>` : ''); };
+    const show = () => { $('#pv').innerHTML = photo ? `<span class="av" style="width:72px;height:72px;background-image:url('${photo}')"></span>` : (m ? `<span class="av" style="width:72px;height:72px;font-size:24px;background:${color(m.name)}">${esc(initial(m.name))}</span>` : ''); };
     $('#ph').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { photo = await resizePhoto(f); show(); } catch { toast('ما قدرت أقرأ الصورة', true); } };
     $('#phx').onclick = () => { photo = ''; show(); };
     $('#cx').onclick = close;
@@ -724,10 +724,10 @@ const FT = { pdf: ['#DC2626', 'PDF'], doc: ['#1565D8', 'DOC'], docx: ['#1565D8',
 function pFiles() {
   const s = (q.s || '').toLowerCase(), F = (db.files || []).filter(f => (!q.cat || f.cat === q.cat) && (!s || (f.name + ' ' + (f.note || '')).toLowerCase().includes(s))).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
   return `${ph('files', 'الملفات والمستندات', 'مكان واحد لكل ملفات الشغل (محفوظة في مستودع GitHub الخاص)', isLead() ? `${audOpts('f').length > 1 ? `<select id="fAud" title="لمين الملف؟" style="width:auto">${audOpts('f').map(([v, l]) => `<option value="${esc(v)}" ${newAud() === v ? 'selected' : ''}>لـ ${esc(l)}</option>`).join('')}</select>` : ''}<button class="btn ghost" id="addLink">${ic('link')} رابط</button><label class="btn" style="cursor:pointer">${ic('upload')} رفع ملف<input type="file" id="up" multiple hidden></label>` : '')}
-  <div class="drop" id="drop" ${isLead() ? '' : 'hidden'}>${ic('upload', 'lg')}<div style="font-weight:700;margin-top:6px">اسحب الملفات هنا</div><div style="font-size:12.5px">حتى 100 ميقا للملف. أكبر من كذا (فيديوهات طويلة) حط رابط Google Drive أو OneDrive.</div></div>
+  <div class="drop" id="drop" ${isLead() ? '' : 'hidden'}>${ic('upload', 'lg')}<div style="font-weight:700;margin-top:6px">اسحب الملفات هنا</div><div style="font-size:13px">حتى 100 ميقا للملف. أكبر من كذا (فيديوهات طويلة) حط رابط Google Drive أو OneDrive.</div></div>
   <div class="chips"><input type="search" id="fs" placeholder="ابحث في الملفات…" value="${esc(q.s || '')}"><button class="btn ${!q.cat ? 'soft' : 'ghost'} sm" data-cat="">الكل (${(db.files || []).length})</button>${FILECATS.map(c => { const n = (db.files || []).filter(f => f.cat === c).length; return n || q.cat === c ? `<button class="btn ${q.cat === c ? 'soft' : 'ghost'} sm" data-cat="${esc(c)}">${esc(c)} (${n})</button>` : ''; }).join('')}</div>
   ${F.length ? `<div class="files">${F.map(f => { const [c, l] = f.kind === 'link' ? ['#0E9F8E', 'رابط'] : FT[EXT(f.name)] || ['#64748B', EXT(f.name).toUpperCase().slice(0, 4) || 'ملف'];
-    return `<div class="fc"><div class="fi2" style="background:${c}18;color:${c}">${f.kind === 'link' ? ic('link') : esc(l)}</div><div style="flex:1;min-width:0"><div class="nm">${esc(f.name)}</div><div class="mt"><span class="pill grey" style="font-size:11px;padding:1px 8px">${esc(AUDL[fileAud(f)] || fileAud(f))}</span> ${esc(f.cat || 'عام')} · ${f.size ? fmtSize(f.size) + ' · ' : ''}${esc(f.createdBy || '')} · ${esc(nice((f.createdAt || '').slice(0, 10)))}</div>${f.note ? `<div class="mt" style="color:var(--ink2)">${esc(f.note)}</div>` : ''}
+    return `<div class="fc"><div class="fi2" style="background:${c}18;color:${c}">${f.kind === 'link' ? ic('link') : esc(l)}</div><div style="flex:1;min-width:0"><div class="nm">${esc(f.name)}</div><div class="mt"><span class="pill grey" style="font-size:12px;padding:1px 8px">${esc(AUDL[fileAud(f)] || fileAud(f))}</span> ${esc(f.cat || 'عام')} · ${f.size ? fmtSize(f.size) + ' · ' : ''}${esc(f.createdBy || '')} · ${esc(nice((f.createdAt || '').slice(0, 10)))}</div>${f.note ? `<div class="mt" style="color:var(--ink2)">${esc(f.note)}</div>` : ''}
       <div class="ac">${f.kind === 'link' ? `<a class="btn soft sm" href="${esc(f.url)}" target="_blank" rel="noopener">${ic('link', 'sm')} فتح</a>` : `<button class="btn soft sm" data-dl="${f.id}">${ic('download', 'sm')} تنزيل</button>`}${canWriteItem({ ...f, team: fileAud(f) }) ? `<button class="btn ghost sm" data-fe="${f.id}">${ic('edit', 'sm')}</button>` : ''}${canDel({ ...f, team: fileAud(f) }) ? `<button class="btn ghost sm" data-fd="${f.id}" title="حذف">${ic('trash', 'sm')}</button>` : ''}</div></div></div>`; }).join('')}</div>` : `<div class="card empty">${(db.files || []).length ? 'ما فيه ملفات تطابق' : 'ما فيه ملفات لسه. ارفع أول ملف أو حط رابط.'}</div>`}`;
 }
 pFiles.bind = () => {
@@ -795,7 +795,7 @@ function sGeneral() {
 }
 function sTasks() {
   const load = db.members.map(m => [m.name, (db.tasks || []).filter(t => t.owner === m.name && isOpen(t)).length]), mx = Math.max(5, ...load.map(x => x[1]));
-  return `<div class="sgrid"><div class="card sc"><h3>${ic('shield', 'sm')} قواعد المهام</h3><div class="d">النظام يطبّقها وقت الحفظ</div>${RULES.map(([k, l, d]) => `<div class="tg"><div>${esc(l)}<div class="muted" style="font-size:11.5px;font-weight:600">${esc(d)}</div></div>${sw('rules.' + k, (SD.rules || {})[k])}</div>`).join('')}</div>
+  return `<div class="sgrid"><div class="card sc"><h3>${ic('shield', 'sm')} قواعد المهام</h3><div class="d">النظام يطبّقها وقت الحفظ</div>${RULES.map(([k, l, d]) => `<div class="tg"><div>${esc(l)}<div class="muted" style="font-size:12px;font-weight:600">${esc(d)}</div></div>${sw('rules.' + k, (SD.rules || {})[k])}</div>`).join('')}</div>
     <div class="card sc"><h3>${ic('flag', 'sm')} مستويات الأولوية والمدة (SLA)</h3><div class="d">المدة = كم يوم من إنشاء المهمة لموعدها التلقائي</div>
       <table class="tbl"><thead><tr><th>الأولوية</th><th>اللون</th><th>المدة (أيام)</th></tr></thead><tbody>${(SD.priorities || []).map((p, i) => `<tr><td>${priFlag(p.name)}</td><td><input type="color" data-pc="${i}" value="${esc(p.color)}" style="width:46px;height:32px;padding:2px"></td><td><input type="number" min="1" max="90" data-ps="${i}" value="${p.sla}" style="width:80px"></td></tr>`).join('')}</tbody></table></div>
     ${listEd('types', 'أنواع المهام', 'tasks', 'تطوير، تصميم، تسويق…')}
@@ -810,14 +810,14 @@ function sPhases() {
 }
 function sNotify() {
   return `<div class="sgrid"><div class="card sc" style="grid-column:span 2"><h3>${ic('bell', 'sm')} أنواع التنبيهات</h3><div class="d">تطلع لكل واحد في الجرس فوق، حسب اللي يخصّه</div>${NOTIF.map(([k, l, i]) => `<div class="tg"><span style="display:flex;gap:8px;align-items:center">${ic(i, 'sm')} ${esc(l)}</span>${sw('notify.' + k, (SD.notify || {})[k] !== false)}</div>`).join('')}</div>
-    <div class="card sc"><h3>${ic('msg', 'sm')} القنوات</h3><div class="d">وين توصل التنبيهات</div><div class="tg">داخل النظام (الجرس) ${sw('x', true, true)}</div><div class="tg"><span>واتساب وإيميل<div class="muted" style="font-size:11.5px">يحتاج خادم يرسل؛ مو مفعّل</div></span>${sw('x', false, true)}</div>
+    <div class="card sc"><h3>${ic('msg', 'sm')} القنوات</h3><div class="d">وين توصل التنبيهات</div><div class="tg">داخل النظام (الجرس) ${sw('x', true, true)}</div><div class="tg"><span>واتساب وإيميل<div class="muted" style="font-size:12px">يحتاج خادم يرسل؛ مو مفعّل</div></span>${sw('x', false, true)}</div>
       <div class="hint" style="margin-top:10px">ملخص الأسبوع ينسخ جاهز للواتساب من «التقارير ← ملخص الأسبوع».</div></div></div>`;
 }
 function sSecurity() {
   return `<div class="sgrid"><div class="card sc"><h3>${ic('shield', 'sm')} مفتاح GitHub</h3><div class="d">مفتاح واحد مشفّر يحفظ كل شي في المستودع الخاص. لما ينتهي (سنة) جدّده هنا.</div><button class="btn" id="rt">${ic('refresh', 'sm')} تجديد المفتاح</button>
       <div class="hint" style="margin-top:10px">البيانات: ${CFG.owner}/${CFG.repo} (خاص) · الحسابات: ${AUTH.repo} (كلها مشفّرة)</div></div>
     <div class="card sc"><h3>${ic('team', 'sm')} الحسابات</h3><div class="d">مين عنده دخول</div>${db.members.map(m => `<div class="tg">${ownerCell(m.name)}${m.username ? `<span class="pill green" dir="ltr">@${esc(m.username)}</span>` : '<span class="pill amber">بدون حساب</span>'}</div>`).join('')}<a class="btn soft sm" style="margin-top:10px" data-go="team">إدارة الحسابات من «الفريق»</a></div>
-    <div class="card sc"><h3>${ic('eye', 'sm')} كيف تنحمى الصلاحيات</h3><div class="d">مهم تعرفه</div><div style="font-size:13.5px;line-height:1.8">• كلمات المرور ما تنحفظ أبد، ولا المفتاح مكشوف.<br>• المشاهد ما يشوف إلا لوحة التحكم، والأدمن ما يحذف ولا يغيّر الإعدادات.<br>• الصلاحيات الحين داخل الواجهة: كل الحسابات تستخدم نفس المفتاح. لو احتجنا حماية أقوى للمشاهد نعطيه مفتاح «قراءة بس» لاحقًا.<br>• كل تعديل له سجل باسم صاحبه، ويرجع من GitHub.</div></div></div>`;
+    <div class="card sc"><h3>${ic('eye', 'sm')} كيف تنحمى الصلاحيات</h3><div class="d">مهم تعرفه</div><div style="font-size:13px;line-height:1.8">• كلمات المرور ما تنحفظ أبد، ولا المفتاح مكشوف.<br>• المشاهد ما يشوف إلا لوحة التحكم، والأدمن ما يحذف ولا يغيّر الإعدادات.<br>• الصلاحيات الحين داخل الواجهة: كل الحسابات تستخدم نفس المفتاح. لو احتجنا حماية أقوى للمشاهد نعطيه مفتاح «قراءة بس» لاحقًا.<br>• كل تعديل له سجل باسم صاحبه، ويرجع من GitHub.</div></div></div>`;
 }
 function sBackup() {
   return `<div class="sgrid"><div class="card sc"><h3>${ic('download', 'sm')} نسخة كاملة</h3><div class="d">كل البيانات (المهام، الأوامر، الخطة، الفريق، الإعدادات، الإنجازات، فهرس الملفات) في ملف واحد JSON</div><button class="btn" id="bk">${ic('download', 'sm')} تنزيل النسخة</button></div>
