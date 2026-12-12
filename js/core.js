@@ -194,6 +194,11 @@ const seeAll = () => isViewer() || myScope() === 'الإدارة';
 const canEdit = () => access() === 'admin' || access() === 'super';
 const isSuper = () => access() === 'super' && myScope() === 'الإدارة';
 const isLead = () => access() === 'super';
+/* المحاضر والملفات: السوبر أدمن بس يكتب ويرفع، ويحدد لمين (الكل، فريق، أو الإدارة) */
+const AUDL = { 'الكل': 'الكل', 'التسويق': 'فريق التسويق', 'التقني': 'فريق التقنية', 'الإدارة': 'الإدارة فقط' };
+const audOpts = () => isSuper() ? Object.entries(AUDL) : isLead() && AUDL[myScope()] ? [[myScope(), AUDL[myScope()]]] : [];
+const audOf = x => x.team || (scopeOf(memOf(x.createdBy)) === 'الإدارة' || !x.createdBy ? 'الكل' : scopeOf(memOf(x.createdBy)));
+const canWriteItem = x => !!x && (isSuper() || (isLead() && (x.createdBy === me || audOf(x) === myScope())));
 /* كل فريق يشوف بياناته بس: التسويق ما يشوف شي عن التقنية والعكس. الإدارة والمشاهد يشوفون الكل */
 function scopeFilter(f, d) {
   if (!me || !Array.isArray(d) || !memOf(me) || seeAll()) return d;
@@ -202,7 +207,7 @@ function scopeFilter(f, d) {
   if (f === 'members') return d.filter(m => m.name === me || scopeOf(m) === 'الإدارة' || m.team === my || scopeOf(m) === my);
   if (f === 'tasks') return d.filter(t => t.owner === me || (t.owner ? tm(t.owner) === my : t.team === my));
   if (f === 'launch') return [];
-  if (['decisions', 'minutes', 'files', 'daily'].includes(f)) return d.filter(x => { const s = x.team || sc(x.createdBy || x.member); return mine(x) || !(x.createdBy || x.member || x.team) || s === 'الإدارة' || s === my || (x.assignee && (sc(x.assignee) === my || tm(x.assignee) === my)); });
+  if (['decisions', 'minutes', 'files', 'daily'].includes(f)) return d.filter(x => { if (x.team) return mine(x) || x.team === 'الكل' || x.team === my; const s = x.team || sc(x.createdBy || x.member); return mine(x) || !(x.createdBy || x.member || x.team) || s === 'الإدارة' || s === my || (x.assignee && (sc(x.assignee) === my || tm(x.assignee) === my)); });
   return d;
 }
 function project() {

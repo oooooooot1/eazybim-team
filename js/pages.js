@@ -204,7 +204,7 @@ const teamOf = n => ((db.members || []).find(m => m.name === n) || {}).team || '
 const mates = () => myTeam() ? names().filter(n => teamOf(n) === myTeam()) : [me];
 const inMyTeam = t => !!myTeam() && (teamOf(t.owner) === myTeam() || (!t.owner && t.team === myTeam()));
 const canTouch = t => isSuper() || (canEdit() && (!t || t.owner === me || t.createdBy === me || (isLead() && inMyTeam(t))));
-const canDel = x => !!x && (isSuper() || (isLead() && (x.createdBy === me || (x.owner ? teamOf(x.owner) === myTeam() : scopeOf(memOf(x.createdBy)) === myScope()))));
+const canDel = x => !!x && (isSuper() || (isLead() && (x.createdBy === me || (x.owner ? teamOf(x.owner) === myTeam() : audOf(x) === myScope()))));
 function taskScope() {
   const all = db.tasks || [];
   if (!isSuper()) return all.filter(t => t.owner === me || t.createdBy === me || (q.who === 'team' && inMyTeam(t)));
@@ -652,16 +652,17 @@ const EXT = n => (String(n).split('.').pop() || '').toLowerCase();
 const FT = { pdf: ['#DC2626', 'PDF'], doc: ['#1565D8', 'DOC'], docx: ['#1565D8', 'DOC'], xls: ['#16A34A', 'XLS'], xlsx: ['#16A34A', 'XLS'], csv: ['#16A34A', 'CSV'], ppt: ['#EA580C', 'PPT'], pptx: ['#EA580C', 'PPT'], png: ['#7C3AED', 'IMG'], jpg: ['#7C3AED', 'IMG'], jpeg: ['#7C3AED', 'IMG'], webp: ['#7C3AED', 'IMG'], mp4: ['#0891B2', 'VID'], zip: ['#64748B', 'ZIP'], dwg: ['#B45309', 'DWG'], dxf: ['#B45309', 'DXF'] };
 function pFiles() {
   const s = (q.s || '').toLowerCase(), F = (db.files || []).filter(f => (!q.cat || f.cat === q.cat) && (!s || (f.name + ' ' + (f.note || '')).toLowerCase().includes(s))).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-  return `${ph('files', 'الملفات والمستندات', 'مكان واحد لكل ملفات الشغل (محفوظة في مستودع GitHub الخاص)', canEdit() ? `<button class="btn ghost" id="addLink">${ic('link')} رابط</button><label class="btn" style="cursor:pointer">${ic('upload')} رفع ملف<input type="file" id="up" multiple hidden></label>` : '')}
-  <div class="drop" id="drop" ${canEdit() ? '' : 'hidden'}>${ic('upload', 'lg')}<div style="font-weight:700;margin-top:6px">اسحب الملفات هنا</div><div style="font-size:12.5px">حتى 100 ميقا للملف. أكبر من كذا (فيديوهات طويلة) حط رابط Google Drive أو OneDrive.</div></div>
+  return `${ph('files', 'الملفات والمستندات', 'مكان واحد لكل ملفات الشغل (محفوظة في مستودع GitHub الخاص)', isLead() ? `${audOpts().length > 1 ? `<select id="fAud" title="لمين الملف؟" style="width:auto">${audOpts().map(([v, l]) => `<option value="${esc(v)}" ${(q.aud || 'الكل') === v ? 'selected' : ''}>لـ ${esc(l)}</option>`).join('')}</select>` : ''}<button class="btn ghost" id="addLink">${ic('link')} رابط</button><label class="btn" style="cursor:pointer">${ic('upload')} رفع ملف<input type="file" id="up" multiple hidden></label>` : '')}
+  <div class="drop" id="drop" ${isLead() ? '' : 'hidden'}>${ic('upload', 'lg')}<div style="font-weight:700;margin-top:6px">اسحب الملفات هنا</div><div style="font-size:12.5px">حتى 100 ميقا للملف. أكبر من كذا (فيديوهات طويلة) حط رابط Google Drive أو OneDrive.</div></div>
   <div class="chips"><input type="search" id="fs" placeholder="ابحث في الملفات…" value="${esc(q.s || '')}"><button class="btn ${!q.cat ? 'soft' : 'ghost'} sm" data-cat="">الكل (${(db.files || []).length})</button>${FILECATS.map(c => { const n = (db.files || []).filter(f => f.cat === c).length; return n || q.cat === c ? `<button class="btn ${q.cat === c ? 'soft' : 'ghost'} sm" data-cat="${esc(c)}">${esc(c)} (${n})</button>` : ''; }).join('')}</div>
   ${F.length ? `<div class="files">${F.map(f => { const [c, l] = f.kind === 'link' ? ['#0E9F8E', 'رابط'] : FT[EXT(f.name)] || ['#64748B', EXT(f.name).toUpperCase().slice(0, 4) || 'ملف'];
-    return `<div class="fc"><div class="fi2" style="background:${c}18;color:${c}">${f.kind === 'link' ? ic('link') : esc(l)}</div><div style="flex:1;min-width:0"><div class="nm">${esc(f.name)}</div><div class="mt">${esc(f.cat || 'عام')} · ${f.size ? fmtSize(f.size) + ' · ' : ''}${esc(f.createdBy || '')} · ${esc(nice((f.createdAt || '').slice(0, 10)))}</div>${f.note ? `<div class="mt" style="color:var(--ink2)">${esc(f.note)}</div>` : ''}
-      <div class="ac">${f.kind === 'link' ? `<a class="btn soft sm" href="${esc(f.url)}" target="_blank" rel="noopener">${ic('link', 'sm')} فتح</a>` : `<button class="btn soft sm" data-dl="${f.id}">${ic('download', 'sm')} تنزيل</button>`}${canEdit() ? `<button class="btn ghost sm" data-fe="${f.id}">${ic('edit', 'sm')}</button>` : ''}${canDel(f) ? `<button class="btn ghost sm" data-fd="${f.id}" title="حذف">${ic('trash', 'sm')}</button>` : ''}</div></div></div>`; }).join('')}</div>` : `<div class="card empty">${(db.files || []).length ? 'ما فيه ملفات تطابق' : 'ما فيه ملفات لسه. ارفع أول ملف أو حط رابط.'}</div>`}`;
+    return `<div class="fc"><div class="fi2" style="background:${c}18;color:${c}">${f.kind === 'link' ? ic('link') : esc(l)}</div><div style="flex:1;min-width:0"><div class="nm">${esc(f.name)}</div><div class="mt"><span class="pill grey" style="font-size:11px;padding:1px 8px">${esc(AUDL[audOf(f)] || audOf(f))}</span> ${esc(f.cat || 'عام')} · ${f.size ? fmtSize(f.size) + ' · ' : ''}${esc(f.createdBy || '')} · ${esc(nice((f.createdAt || '').slice(0, 10)))}</div>${f.note ? `<div class="mt" style="color:var(--ink2)">${esc(f.note)}</div>` : ''}
+      <div class="ac">${f.kind === 'link' ? `<a class="btn soft sm" href="${esc(f.url)}" target="_blank" rel="noopener">${ic('link', 'sm')} فتح</a>` : `<button class="btn soft sm" data-dl="${f.id}">${ic('download', 'sm')} تنزيل</button>`}${canWriteItem(f) ? `<button class="btn ghost sm" data-fe="${f.id}">${ic('edit', 'sm')}</button>` : ''}${canDel(f) ? `<button class="btn ghost sm" data-fd="${f.id}" title="حذف">${ic('trash', 'sm')}</button>` : ''}</div></div></div>`; }).join('')}</div>` : `<div class="card empty">${(db.files || []).length ? 'ما فيه ملفات تطابق' : 'ما فيه ملفات لسه. ارفع أول ملف أو حط رابط.'}</div>`}`;
 }
 pFiles.bind = () => {
   const up = files => [...files].reduce((p, f) => p.then(() => uploadFile(f)), Promise.resolve()).then(() => render());
-  if (!canEdit()) { $$('[data-cat]').forEach(b => b.onclick = () => setQ({ cat: b.dataset.cat })); const fs0 = $('#fs'); let h0; fs0.oninput = () => { clearTimeout(h0); h0 = setTimeout(() => { pFiles.focus = true; setQ({ s: fs0.value }); }, 280); }; if (pFiles.focus) { fs0.focus(); pFiles.focus = false; } $$('[data-dl]').forEach(b => b.onclick = () => downloadFile(db.files.find(f => f.id === b.dataset.dl))); return; }
+  const fa = $('#fAud'); if (fa) fa.onchange = () => { q.aud = fa.value; };
+  if (!isLead()) { $$('[data-cat]').forEach(b => b.onclick = () => setQ({ cat: b.dataset.cat })); const fs0 = $('#fs'); let h0; fs0.oninput = () => { clearTimeout(h0); h0 = setTimeout(() => { pFiles.focus = true; setQ({ s: fs0.value }); }, 280); }; if (pFiles.focus) { fs0.focus(); pFiles.focus = false; } $$('[data-dl]').forEach(b => b.onclick = () => downloadFile(db.files.find(f => f.id === b.dataset.dl))); return; }
   $('#up').onchange = e => up(e.target.files);
   const d = $('#drop'); d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over'); d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); up(e.dataTransfer.files); };
   $('#addLink').onclick = () => fileModal();
@@ -673,13 +674,14 @@ pFiles.bind = () => {
   $$('[data-fd]').forEach(b => b.onclick = async () => { const f = db.files.find(x => x.id === b.dataset.fd); if (!await confirmBox(`تحذف «${esc(f.name)}»؟`, 'حذف')) return;
     act(async () => { if (f.path) { const mt = await (DEMO ? null : GH.meta(f.path)); if (mt) await store.del(f.path, mt.sha, `${me}: حذف ملف ${f.name}`); } await mutate('files', arr => { arr.splice(arr.findIndex(a => a.id === f.id), 1); }, `حذف ملف ${f.name}`); }, 'انحذف'); });
 };
+const newAud = () => { const o = audOpts().map(x => x[0]); return o.includes(q.aud) ? q.aud : o[0] || 'الكل'; };
 async function uploadFile(file) {
   if (file.size > 100 * 1048576) return toast(`«${file.name}» أكبر من 100 ميقا. حطه رابط.`, true);
   const big = file.size > 20 * 1048576; toast(big ? `يرفع «${file.name}» (${fmtSize(file.size)})… الملفات الكبيرة تاخذ دقيقة أو أكثر، لا تقفل الصفحة` : `يرفع «${file.name}»…`);
   try {
     const buf = new Uint8Array(await file.arrayBuffer()), id = nextId(RAW.files || db.files || [], 'F'), ext = EXT(file.name).replace(/[^a-z0-9]/g, '').slice(0, 6), path = `data/files/${id}${ext ? '.' + ext : ''}`;
     if (big) await store.putBig(path, buf, `${me}: رفع ${file.name}`); else await store.put(path, buf, undefined, `${me}: رفع ${file.name}`);
-    await mutate('files', arr => { arr.push({ id: nextId(arr, 'F'), kind: 'file', name: file.name, path, size: file.size, type: file.type, cat: q.cat || 'عام', note: '', createdBy: me, createdAt: nowStamp() }); }, `رفع ملف ${file.name}`);
+    await mutate('files', arr => { arr.push({ id: nextId(arr, 'F'), kind: 'file', name: file.name, path, size: file.size, type: file.type, cat: q.cat || 'عام', note: '', team: newAud(), createdBy: me, createdAt: nowStamp() }); }, `رفع ملف ${file.name}`);
     toast(`انرفع «${file.name}»`);
   } catch (e) { toast(errMsg(e), true); }
 }
@@ -690,8 +692,8 @@ async function downloadFile(f) {
 }
 function fileModal(id) {
   const f = id ? db.files.find(x => x.id === id) : null, link = !f || f.kind === 'link';
-  const F = [[{ k: 'name', l: link ? 'الاسم' : 'اسم الملف', req: 1 }], ...(link ? [[{ k: 'url', l: 'الرابط', req: 1, ph: 'https://…' }]] : []), [{ k: 'cat', l: 'التصنيف', t: 'sel', o: FILECATS, blank: false }], [{ k: 'note', l: 'وصف قصير', t: 'area', rows: 2 }]];
-  modal(`<h2>${ic(link ? 'link' : 'files')} ${f ? 'تعديل' : 'رابط جديد'}</h2>${form(F, f || { cat: q.cat || 'عام' })}<div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
+  const F = [[{ k: 'name', l: link ? 'الاسم' : 'اسم الملف', req: 1 }], ...(link ? [[{ k: 'url', l: 'الرابط', req: 1, ph: 'https://…' }]] : []), [{ k: 'cat', l: 'التصنيف', t: 'sel', o: FILECATS, blank: false }, { k: 'team', l: 'لمين؟', t: 'sel', o: audOpts(), blank: false }], [{ k: 'note', l: 'وصف قصير', t: 'area', rows: 2 }]];
+  modal(`<h2>${ic(link ? 'link' : 'files')} ${f ? 'تعديل' : 'رابط جديد'}</h2>${form(F, f ? { ...f, team: audOf(f) } : { cat: q.cat || 'عام', team: newAud() })}<div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
     $('#cx').onclick = close; if (link) $('#f_url').dir = 'ltr';
     $('#sv').onclick = async () => { const o = readForm(F); if (!o.name || (link && !/^https?:\/\//.test(o.url))) return toast('اكتب الاسم ورابط يبدأ بـ https://', true); close();
       await act(() => mutate('files', arr => { let x = id ? arr.find(a => a.id === id) : null; if (!x) { x = { id: nextId(arr, 'F'), kind: 'link', createdBy: me, createdAt: nowStamp() }; arr.push(x); } Object.assign(x, o, { updatedBy: me, updatedAt: nowStamp() }); }, id ? `عدّل ملف ${o.name}` : `أضاف رابط ${o.name}`)); };

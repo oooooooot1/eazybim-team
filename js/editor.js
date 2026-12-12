@@ -52,9 +52,9 @@ function exportDoc(title, html) {
 const AL = d => `<svg class="i sm" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 function pMinutes() {
   const M = db.minutes || [], id = q.id && M.some(m => m.id === q.id) ? q.id : (M[0] || {}).id, m = M.find(x => x.id === id);
-  return `${ph('minutes', 'الاجتماعات والمحاضر', 'مفكرة الاجتماعات: تكتب فيها زي Word، وتنحفظ لحالها، وأي سطر يصير مهمة أو قرار', canEdit() ? `<button class="btn" id="newDoc">${ic('plus')} محضر جديد</button>` : '')}
+  return `${ph('minutes', 'الاجتماعات والمحاضر', 'مفكرة الاجتماعات: تكتب فيها زي Word، وتنحفظ لحالها، وأي سطر يصير مهمة أو قرار', isLead() ? `<button class="btn" id="newDoc">${ic('plus')} محضر جديد</button>` : '')}
   <div class="wd"><div class="card docs" style="padding:12px"><div style="font-weight:800;color:var(--navy);padding:4px 8px 8px">المحاضر (${M.length})</div>
-      ${M.map(x => `<div class="di ${x.id === id ? 'on' : ''}" data-doc="${x.id}">${ic('word')}<div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.title)}</div><small>${esc(x.updatedBy || x.createdBy || '')} · ${esc(nice((x.updatedAt || x.createdAt || '').slice(0, 10)))}${lockedByOther(x) ? ' · ✎ ' + esc(x.lock.by) : ''}</small></div></div>`).join('') || '<div class="empty">ما فيه محاضر</div>'}
+      ${M.map(x => `<div class="di ${x.id === id ? 'on' : ''}" data-doc="${x.id}">${ic('word')}<div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.title)}</div><small>${esc(AUDL[audOf(x)] || audOf(x))} · ${esc(x.updatedBy || x.createdBy || '')} · ${esc(nice((x.updatedAt || x.createdAt || '').slice(0, 10)))}${lockedByOther(x) ? ' · ✎ ' + esc(x.lock.by) : ''}</small></div></div>`).join('') || '<div class="empty">ما فيه محاضر</div>'}
       <div class="outline" id="outline"></div></div>
     <div style="min-width:0">${m ? `<div id="lockArea"></div>
       <div class="ribbon" id="rb">
@@ -69,6 +69,7 @@ function pMinutes() {
         <div class="grp"><button id="exp" title="تنزيل كملف Word">${ic('word', 'sm')} Word</button><button id="prn" title="طباعة أو حفظ PDF">${ic('print', 'sm')}</button></div>
       </div>
       <div class="docbar"><input id="dTitle" value="${esc(m.title)}" style="width:auto;min-width:220px;padding:4px 10px;font-weight:800;color:var(--navy)" title="اسم المحضر">
+        ${canWriteItem(m) && audOpts().length > 1 ? `<select id="dAud" title="لمين المحضر؟" style="width:auto;padding:4px 8px">${audOpts().map(([v, l]) => `<option value="${esc(v)}" ${audOf(m) === v ? 'selected' : ''}>لـ ${esc(l)}</option>`).join('')}</select>` : `<span class="pill grey">لـ ${esc(AUDL[audOf(m)] || audOf(m))}</span>`}
         <span id="dSt">…</span><span id="dWc"></span><span class="sp"></span>
         <span class="lgd"><span style="color:#EE0000">● تم</span><span style="color:#0070C0">● قيد العمل</span><span style="color:#111">● عام / لسه</span><span style="background:#FFE066;padding:0 6px;border-radius:5px">يحتاج تركيز</span></span>
         <input id="dFind" type="search" placeholder="ابحث في المحضر" style="width:170px;padding:4px 10px" value="${esc(q.find || '')}">
@@ -97,7 +98,8 @@ function setupPaper() {
   const paper = $('#paper'), m = docMeta();
   paper.innerHTML = ED.html;
   const other = lockedByOther(m) && !ED.force;
-  paper.contentEditable = other || !canEdit() ? 'false' : 'true';
+  const ro = !canWriteItem(m); paper.contentEditable = other || ro ? 'false' : 'true'; if (ro) { $('#dTitle').readOnly = true; $('#rb').hidden = true; }
+  const da = $('#dAud'); if (da) da.onchange = () => act(() => mutate('minutes', arr => { const x = arr.find(a => a.id === m.id); if (x) x.team = da.value; }, `المحضر «${m.title}» صار لـ ${AUDL[da.value]}`), `المحضر صار لـ ${AUDL[da.value]}`);
   $('#lockArea').innerHTML = other ? `<div class="lockbar">${ic('edit')} ${esc(m.lock.by)} يكتب في هالمحضر الحين (${esc(stamp(m.lock.at))}). تقدر تقرأ، والتعديل يفتح لما يخلص.<span style="flex:1"></span><button class="btn ghost sm" id="rl">${ic('refresh', 'sm')} تحديث</button>${isSuper() ? `<button class="btn sm" id="force">افتحه للتعديل على أي حال</button>` : ''}</div>` : '';
   $('#rb').style.opacity = other ? .45 : 1; $('#rb').style.pointerEvents = other ? 'none' : '';
   if (other) { $('#rl').onclick = () => { ED.html = null; render(); }; const f = $('#force'); if (f) f.onclick = () => { ED.force = true; render(); }; }
@@ -176,7 +178,7 @@ function toggleTick() {
 function selPop() {
   const old = $('#selpop'); if (old) old.remove();
   const s = getSelection(), paper = $('#paper'); if (!s.rangeCount || s.isCollapsed || !paper || !paper.contains(s.anchorNode)) return;
-  const text = s.toString().replace(/\s+/g, ' ').trim(); if (text.length < 3) return;
+  const text = s.toString().replace(/\s+/g, ' ').trim(); if (text.length < 3) return; if (!canWriteItem(docMeta())) return;
   const r = s.getRangeAt(0).getBoundingClientRect(), p = document.createElement('div');
   p.className = 'selpop'; p.id = 'selpop';
   p.innerHTML = `<button data-sp="t">${ic('tasks', 'sm')} ← مهمة</button><button data-sp="o">${ic('orders', 'sm')} ← أمر/قرار</button>${paper.isContentEditable ? `<button data-sp="r" title="تم"><span class="sw" style="background:#EE0000"></span></button><button data-sp="b" title="قيد العمل"><span class="sw" style="background:#0070C0"></span></button><button data-sp="y" title="يحتاج تركيز"><span class="sw" style="background:#FFE066"></span></button><button data-sp="k">✔️</button>` : ''}`;
@@ -247,16 +249,16 @@ window.addEventListener('beforeunload', e => { if (ED.dirty || ED.saving) { save
 
 function newDocModal() {
   const d = new Date();
-  modal(`<h2>${ic('word')} محضر جديد</h2><div class="field"><label class="l">اسم المحضر</label><input id="nt" value="محضر اجتماع ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}"></div>
+  modal(`<h2>${ic('word')} محضر جديد</h2><div class="field"><label class="l">اسم المحضر</label><input id="nt" value="محضر اجتماع ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}"></div><div class="field"><label class="l">لمين المحضر؟ (مين يشوفه)</label><select id="na" ${audOpts().length < 2 ? 'disabled' : ''}>${audOpts().map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></div>
     <div class="hint">تقدر تبدأ بمحضر لكل موضوع (مثل «محضر نظام 3D») وتضيف فيه كل اجتماع تحت عنوانه، زي ملف Word.</div>
     <div class="acts"><button class="btn" id="sv">سوِّه</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
     $('#cx').onclick = close; $('#nt').select();
     $('#sv').onclick = async () => {
-      const t = $('#nt').value.trim(); if (!t) return; close();
+      const t = $('#nt').value.trim(), au = $('#na').value || 'الكل'; if (!t) return; close();
       const id = await act(async () => {
         const nid = nextId(RAW.minutes || db.minutes || [], 'M');
         await store.put(docPath(nid), `<h1>${esc(t)}</h1><h2>اجتماع ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}</h2><ol><li><br></li></ol>`, undefined, `${me}: محضر جديد «${t}»`);
-        await mutate('minutes', arr => { arr.push({ id: nid, title: t, createdBy: me, createdAt: nowStamp(), updatedBy: me, updatedAt: nowStamp(), lock: null }); }, `محضر جديد «${t}»`);
+        await mutate('minutes', arr => { arr.push({ id: nid, title: t, team: au, createdBy: me, createdAt: nowStamp(), updatedBy: me, updatedAt: nowStamp(), lock: null }); }, `محضر جديد «${t}»`);
         return nid;
       }, 'انسوّى المحضر');
       if (id) go('minutes', { id });
