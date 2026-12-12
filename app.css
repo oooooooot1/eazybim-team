@@ -653,3 +653,52 @@ body.docbig .desk{padding:20px 12px 40px}
 /* v16c: الصفحة تاخذ عرض الشاشة كامل (الشاشات العريضة) */
 .page{max-width:none}
 @media (min-width:1900px){.dash2{grid-template-columns:1.4fr .9fr 1.55fr 2.4fr}.a-tasks .tt{max-width:min(620px,30vw)}}
+
+/* v17: لوحتين التسويق والتقنية بدل المهام الحالية، وبدون العدّاد والمواسم */
+.dash2{grid-template-columns:1fr 1fr 1fr 1fr;grid-template-areas:"kpi kpi prog prog" "mkt mkt tech tech" "orders gantt gantt gantt";gap:16px;align-items:stretch}
+.a-mkt{grid-area:mkt;min-width:0}.a-tech{grid-area:tech;min-width:0}.a-kpi,.a-prog{min-width:0}
+.a-kpi{grid-template-columns:repeat(4,1fr);grid-template-rows:1fr;gap:12px}
+.a-kpi .st{padding:14px 16px}.a-kpi .st .n{font-size:26px}.a-kpi .st .k{width:44px;height:44px}
+.a-orders{height:auto;min-height:0;max-height:none}
+.a-orders .feed.tick{max-height:300px}
+.tboard{height:100%;display:flex;flex-direction:column;padding:18px 20px!important}
+.tbh{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.tbh .h{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;color:var(--navy)}.tbh .h svg{color:var(--blue)}
+.tbh .sp{flex:1}
+.tcols{display:grid;grid-template-columns:1fr 1fr;gap:18px;flex:1}
+.tcol{display:flex;flex-direction:column;min-width:0}
+.tch{display:flex;align-items:center;gap:8px}.tch b{font-size:16px;color:var(--navy);font-weight:800}
+.tch .cnt{background:#F1F4F8;color:var(--ink2);font-size:12.5px;font-weight:800;padding:2px 10px;border-radius:999px;direction:ltr}
+.tsub{color:var(--mute);font-size:12.5px;margin:3px 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tlist{display:flex;flex-direction:column;gap:8px}
+.tcard{display:flex;align-items:center;gap:12px;background:#F7F9FC;border:1px solid transparent;border-radius:14px;padding:10px 12px;cursor:pointer;transition:background .15s,border-color .15s}
+.tcard:hover{background:#fff;border-color:var(--line);box-shadow:0 2px 10px rgba(20,40,80,.05)}
+.tcard .cyc{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid #DCE3EC;background:#fff;color:var(--ink2);font:inherit;font-size:10.5px;font-weight:800;line-height:1.15;cursor:pointer;padding:0 4px;transition:transform .12s}
+.tcard .cyc:hover:not([disabled]){transform:scale(1.06)}.tcard .cyc[disabled]{cursor:default}
+.tcard .cyc.s1{border-color:#F06A5A;color:#E5533F}.tcard .cyc.s2{background:var(--blue);border-color:var(--blue);color:#fff}.tcard .cyc.s3{border-color:#F2A33A;color:#D9821B}
+.tcard .tb{flex:1;min-width:0}
+.tcard .tt{font-weight:800;font-size:14.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcard .tm{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px;font-size:12.5px;color:var(--mute);font-weight:700}
+.tcard .tm .tag{color:var(--blue);background:#EAF2FF;padding:0 8px;border-radius:6px}
+.tcard .tm .late{color:#E5533F}
+.tcard .pen{flex:none;color:#9AA6B6;width:32px;height:32px;display:grid;place-items:center;border-radius:8px}.tcard:hover .pen{color:var(--ink2);background:#F1F4F8}
+.tempty{color:var(--mute);font-size:13px;text-align:center;padding:22px 8px;border:1px dashed var(--line);border-radius:14px}
+.tcol .more{margin-top:8px}
+@media (max-width:1500px){.dash2{grid-template-columns:1fr 1fr;grid-template-areas:"kpi kpi" "prog prog" "mkt mkt" "tech tech" "gantt gantt" "orders orders"}}
+@media (max-width:760px){.dash2{grid-template-columns:1fr;grid-template-areas:"kpi" "prog" "mkt" "tech" "orders" "gantt"}.a-kpi{grid-template-columns:1fr 1fr}.tcols{grid-template-columns:1fr}}
+
+/* v17: صفحتي التسويق والتقنية */
+.tbh .unown{color:#D9821B;background:#FFF4E5;font-weight:800;font-size:12.5px;padding:4px 10px;border-radius:999px;cursor:pointer}
+.tkpis{display:grid;grid-template-columns:repeat(4,1fr) 2fr;gap:14px;margin-bottom:16px}
+.tk{background:var(--card,#fff);border:1px solid var(--line);border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:4px}
+.tk small{color:var(--mute);font-weight:800;font-size:13px}.tk b{font-size:26px;font-weight:800;color:var(--navy)}
+.tk.teal b{color:#0E9AA7}.tk.red b{color:#E5533F}.tk.green b{color:#1E9E5A}
+.tk.wide{flex-direction:row;align-items:center;gap:14px}.tk.wide small{white-space:nowrap}.tk.wide .bar{flex:1;height:11px;background:#E6EDF6}.tk.wide b{font-size:22px}
+.tpage .tboard{padding:22px 24px!important}
+.tpage .tcols{gap:24px}
+.tpage .tcard .tt{white-space:normal}
+.unbox{margin-top:20px;padding-top:16px;border-top:1px dashed var(--line)}
+.ungrid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr))}
+.dbox{margin-top:12px}.dbox summary{cursor:pointer;color:var(--mute);font-weight:800;font-size:13px;padding:6px 2px;list-style:none;display:flex;align-items:center;gap:6px}
+.dbox summary::-webkit-details-marker{display:none}.dbox .tlist{margin-top:6px;opacity:.75}
+@media (max-width:1100px){.tkpis{grid-template-columns:repeat(2,1fr)}.tk.wide{grid-column:1/-1}}

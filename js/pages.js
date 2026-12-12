@@ -90,8 +90,6 @@ function pHome() {
   const BIG = { layers: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 16.5 9.5 5 9.5-5" opacity=".55"/></svg>', check: '<svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" stroke-width="2.6"/></svg>', clock: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>', bang: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5" stroke-width="2.6"/><circle cx="12" cy="16.4" r="1.1" fill="currentColor" stroke="none"/></svg>' };
   const TI = { cur: 'team', pri: 'flag', back: 'layers', ph: 'list' };
   return `<div class="dash2">
-    <div class="a-launch">${launchCard()}</div>
-    <div class="a-feast">${feastCard()}</div>
     <div class="a-kpi">
       ${st('blue', BIG.layers, 'إجمالي المهام', T.length)}
       ${st('green', BIG.check, 'مكتملة', done)}
@@ -104,15 +102,64 @@ function pHome() {
       <div class="tm-h">${ic('team', 'sm')} فريق العمل <span>· ${act} نشط اليوم</span></div>
       <div class="tstrip">${db.members.map(m => `<div class="mm" ${isSuper() ? `data-go="tasks?owner=${encodeURIComponent(m.name)}"` : ''} title="${esc(m.name)} · ${activeToday(m.name) ? 'نشط اليوم' : 'ما له نشاط اليوم'}"><span class="on ${activeToday(m.name) ? 'yes' : ''}"></span>${av(m.name, 40)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></div>`).join('')}</div>
     </div>
-    <div class="card a-tasks"><div class="tabs2" id="htabs">${Object.entries(L).map(([k, v]) => `<button data-ht="${k}" class="${tab === k ? 'on' : ''}">${ic(TI[k], 'sm')}${v.l}<span class="c">${v.list.length}</span></button>`).join('')}<span class="sp"></span>${canEdit() ? `<button class="btn" id="addT">${ic('plus', 'sm')} إضافة مهمة</button>` : ''}</div>
-      ${tab === 'ph' ? phaseList() : taskTable(sortTasks(list).slice(0, 4), L[tab].empty)}
-      ${canEdit() && tab !== 'ph' && list.length > 4 ? `<a class="more" data-go="tasks?tab=${L[tab].go}${isSuper() ? '&who=all' : ''}">عرض الكل (${list.length}) ${ic('chl', 'sm')}</a>` : ''}</div>
+    <div class="a-mkt">${teamBoard('التسويق', 'التسويق', 'مدير التسويق', 'أخصائي التسويق')}</div>
+    <div class="a-tech">${teamBoard('التقني', 'التقنية', 'مدير التقنية', 'أخصائي البرمجة')}</div>
     <div class="card a-orders"><div class="ch">${ic('orders', 'ic')} سجل الأوامر والقرارات <span class="muted" style="font-weight:700;font-size:13px">(Order Log)</span><span class="sp"></span>${dueReviews().length ? `<span class="pill amber">${dueReviews().length} تحتاج مراجعة</span>` : ''}</div>
       ${(() => { const O = ordersSorted().slice(0, 8), h = O.map(feedItem).join(''); return !O.length ? '<div class="feed"><div class="empty">ما فيه أوامر مسجّلة</div></div>' : O.length > 4 ? `<div class="feed tick" title="وقّف الماوس عليها عشان تقف"><div class="trk" style="animation-duration:${O.length * 4}s">${h}${h}</div></div>` : `<div class="feed">${h}</div>`; })()}
       ${canEdit() ? `<a class="btn ghost fullb" data-go="orders">${ic('list', 'sm')} عرض السجل الكامل</a>` : ''}</div>
     <div class="card a-gantt"><div class="ch">${ic('cal', 'ic')} الخطة الزمنية للمشروع<span class="sp"></span>${ganttNav()}</div>${gantt()}</div>
   </div>`;
 }
+/* لوحة فريق: عمود للمدير وعمود للأخصائي (على أسلوب داشبورد المدير) */
+const CYC = ['لم تبدأ', 'قيد التنفيذ', 'مكتملة'], CYL = { 'لم تبدأ': 'لم تبدأ', 'قيد التنفيذ': 'جاري', 'مكتملة': 'تم', 'قيد المراجعة': 'مراجعة', 'بانتظار رد': 'انتظار', 'مؤجلة': 'مؤجلة' };
+const CYCLS = { 'قيد التنفيذ': 's1', 'مكتملة': 's2', 'قيد المراجعة': 's3', 'بانتظار رد': 's3' };
+function teamBoard(team, title, mgrL, spL, full) {
+  const M = (db.members || []).filter(m => m.team === team);
+  let mg = M.filter(m => /مدير/.test(m.role || '')); if (!mg.length) mg = M.filter(m => m.access === 'super').slice(0, 1);
+  const sp = M.filter(m => !mg.includes(m)), un = (db.tasks || []).filter(t => !t.owner && t.team === team && isOpen(t));
+  return `<div class="card tboard"><div class="tbh"><div class="h">${ic('team', 'ic')} ${esc(title)}</div><span class="sp"></span>${un.length && !full ? `<a class="unown" data-go="${team === 'التسويق' ? 'mkt' : 'tech'}">${un.length} بدون مسؤول</a>` : ''}${!full ? `<a class="btn sm ghost" data-go="${team === 'التسويق' ? 'mkt' : 'tech'}">افتح الصفحة</a>` : ''}${canEdit() && (isSuper() || myTeam() === team) ? `<button class="btn sm" data-nb="${esc(team)}">${ic('plus', 'sm')} مهمة</button>` : ''}</div>
+    <div class="tcols">${tcol(mgrL, mg, team, full ? Infinity : 5)}${tcol(spL, sp, team, full ? Infinity : 5)}</div>${full && un.length ? `<div class="unbox"><div class="tch"><b>بدون مسؤول في الفريق</b><span class="cnt">${un.length}</span></div><div class="tsub">وزّعها: افتح المهمة واختر لمين</div><div class="tlist ungrid">${sortTasks(un).map(t => tcard(t)).join('')}</div></div>` : ''}</div>`;
+}
+function tcol(lbl, mem, team, lim = 5) {
+  const N = mem.map(m => m.name), all = (db.tasks || []).filter(t => N.includes(t.owner) && t.status !== 'ملغاة' && t.status !== 'مقترحة');
+  const dn = all.filter(t => t.status === 'مكتملة').length, open = sortTasks(all.filter(isOpen)), sh = open.slice(0, lim);
+  const link = N.length === 1 && (isSuper() || canEdit()) ? `tasks?owner=${encodeURIComponent(N[0])}${isSuper() ? '' : '&who=team'}` : `tasks?tm=${encodeURIComponent(team)}`;
+  return `<div class="tcol"><div class="tch"><b>${esc(lbl)}</b><span class="cnt" title="المكتملة من الكل">${dn} / ${all.length}</span></div>
+    <div class="tsub">${N.length ? N.map(esc).join('، ') : 'ما فيه أحد بهالدور'}</div>
+    <div class="tlist">${sh.length ? sh.map(t => tcard(t, N.length > 1)).join('') : '<div class="tempty">ما عليه مهام مفتوحة</div>'}</div>
+    ${open.length > lim ? `<a class="more" data-go="${link}">عرض الكل (${open.length}) ${ic('chl', 'sm')}</a>` : ''}${lim === Infinity ? doneBox(all) : ''}</div>`;
+}
+function tcard(t, showOwner) {
+  const ed = canTouch(t), ts = tState(t), dd = t.due ? `<span class="${ts === 'late' ? 'late' : ''}">${ts === 'late' ? 'متأخرة · ' : ''}${esc(dShort(t.due))}</span>` : '';
+  const tags = [t.section, t.kind].filter(Boolean).slice(0, 1).map(x => `<span class="tag">${esc(x)}</span>`).join('');
+  return `<div class="tcard ${ts === 'late' ? 'is-late' : ''}" data-task="${t.id}">
+    <button class="cyc ${CYCLS[t.status] || ''}" ${ed ? `data-cyc="${t.id}" title="اضغط عشان تغيّر الحالة"` : 'disabled'}>${esc(CYL[t.status] || t.status)}</button>
+    <div class="tb"><div class="tt">${esc(t.title)}</div><div class="tm">${tags}${dd}${showOwner && t.owner ? `<span>${esc(t.owner)}</span>` : ''}${priRank(t.priority) <= 1 ? `<span style="color:${priOf(t.priority).color}">${esc(t.priority)}</span>` : ''}</div></div>
+    ${ed ? `<span class="pen" title="تعديل">${ic('edit', 'sm')}</span>` : ''}</div>`;
+}
+function doneBox(all) {
+  const D = all.filter(t => t.status === 'مكتملة').sort((a, b) => (b.doneAt || b.updatedAt || '').localeCompare(a.doneAt || a.updatedAt || '')).slice(0, 8);
+  return D.length ? `<details class="dbox"><summary>${ic('check', 'sm')} المكتملة (${all.filter(t => t.status === 'مكتملة').length})</summary><div class="tlist">${D.map(t => tcard(t)).join('')}</div></details>` : '';
+}
+const TEAMPG = {
+  mkt: ['التسويق', 'التسويق', 'mega', 'مدير التسويق', 'أخصائي التسويق', 'السكربتات، المحتوى، الجدولة، الحملات، والوجه الإعلامي'],
+  tech: ['التقني', 'التقنية', 'code', 'مدير التقنية', 'أخصائي البرمجة', 'التطوير، الإصلاحات، التحسينات، والاختبار'],
+};
+function teamPage(k) {
+  const [team, title, icon, a, b, sub] = TEAMPG[k];
+  const T = (db.tasks || []).filter(t => (teamOf(t.owner) === team || (!t.owner && t.team === team)) && t.status !== 'ملغاة' && t.status !== 'مقترحة');
+  const op = T.filter(isOpen), late = op.filter(t => tState(t) === 'late').length, dn = T.filter(t => t.status === 'مكتملة').length, pc = T.length ? Math.round(dn / T.length * 100) : 0;
+  const k4 = (l, n, c) => `<div class="tk ${c}"><small>${l}</small><b>${n}</b></div>`;
+  return `${ph(icon, 'فريق ' + title, sub)}
+    <div class="tkpis">${k4('المفتوحة', op.length, '')}${k4('قيد التنفيذ', op.filter(t => t.status === 'قيد التنفيذ').length, 'teal')}${k4('المتأخرة', late, late ? 'red' : '')}${k4('المكتملة', dn, 'green')}<div class="tk wide"><small>إنجاز الفريق</small><div class="bar"><i style="width:${pc}%"></i></div><b>%${pc}</b></div></div>
+    <div class="tpage">${teamBoard(team, title, a, b, true)}</div>`;
+}
+const pMkt = () => teamPage('mkt'), pTech = () => teamPage('tech');
+pMkt.bind = pTech.bind = () => pHome.bind();
+Object.assign(IC, {
+  mega: '<path d="M3 10.5v3a1 1 0 0 0 1 1h2l5 4V5.5l-5 4H4a1 1 0 0 0-1 1Z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M17.8 6.5a7.5 7.5 0 0 1 0 11"/>',
+  code: '<path d="m8.5 7-5 5 5 5"/><path d="m15.5 7 5 5-5 5"/><path d="m13.5 4.5-3 15"/>',
+});
 function homeTabs() {
   const all = db.tasks || [];
   return {
@@ -127,7 +174,8 @@ function phaseList() {
   return (S().phases || []).map(p => { const pr = phaseProgress(p); return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;gap:10px;align-items:center;font-weight:800"><i style="width:10px;height:10px;border-radius:50%;background:${esc(p.color)}"></i>${esc(p.name)}<span class="sp" style="flex:1"></span><span class="muted" style="font-size:12.5px">${esc(dShort(p.start))} ← ${esc(dShort(p.end))}</span><b>${pr.pct}%</b></div><div class="bar" style="margin-top:6px;height:8px"><i style="width:${pr.pct}%;background:${esc(p.color)}"></i></div></div>`; }).join('') || '<div class="empty">ما فيه مراحل</div>';
 }
 pHome.bind = () => {
-  cdStart();
+  $$('[data-cyc]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const t = db.tasks.find(x => x.id === b.dataset.cyc); if (!t) return; const i = CYC.indexOf(t.status); quickStatus(t.id, CYC[(i + 1) % CYC.length]); });
+  $$('[data-nb]').forEach(b => b.onclick = () => taskModal(null, { team: b.dataset.nb }));
   $$('[data-ht]').forEach(b => b.onclick = () => setQ({ ht: b.dataset.ht }));
   const a = $('#addT'); if (a) a.onclick = () => taskModal();
   $$('[data-gm]').forEach(b => b.onclick = () => { GOFF = +b.dataset.gm ? GOFF + +b.dataset.gm : 0; render.keep = true; render(); });

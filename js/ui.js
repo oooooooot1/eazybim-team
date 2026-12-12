@@ -3,6 +3,8 @@
 /* الصفحات ومين يشوفها: v = مشاهد، a = أدمن، s = سوبر أدمن */
 const NAV = [
   ['home', 'لوحة التحكم', 'home', 'v'],
+  ['mkt', 'التسويق', 'mega', 'v'],
+  ['tech', 'التقنية', 'code', 'v'],
   ['tasks', 'المهام والأولويات', 'tasks', 'a'],
   ['orders', 'سجل الأوامر والقرارات', 'orders', 'a'],
   ['reports', 'التقارير والمتابعة', 'reports', 'a'],
@@ -111,7 +113,7 @@ function pwEyes() {
 }
 new MutationObserver(pwEyes).observe(document.documentElement, { childList: true, subtree: true });
 
-const PAGES = () => ({ home: pHome, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, files: pFiles, settings: pSettings, account: pAccount });
+const PAGES = () => ({ home: pHome, mkt: pMkt, tech: pTech, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, files: pFiles, settings: pSettings, account: pAccount });
 function render() {
   if (!db.members) return;
   // الدخول مربوط باسم المستخدم: لو اسم الشخص تغيّر من جهاز ثاني يلحقه هنا
@@ -137,7 +139,7 @@ function bindShell() {
   const gs = $('#gs'); if (gs) { gs.oninput = () => searchPop(gs); gs.onfocus = () => gs.value && searchPop(gs); }
 }
 function bindCommon(root) {
-  $$('[data-task]', root).forEach(e => e.onclick = ev => { if (ev.target.closest('[data-done],select')) return; ev.stopPropagation(); taskModal(e.dataset.task); });
+  $$('[data-task]', root).forEach(e => e.onclick = ev => { if (ev.target.closest('[data-done],[data-cyc],select')) return; ev.stopPropagation(); taskModal(e.dataset.task); });
   $$('[data-ord]', root).forEach(e => e.onclick = ev => { ev.stopPropagation(); orderModal(e.dataset.ord); });
   $$('[data-go]', root).forEach(e => e.onclick = ev => { ev.preventDefault(); const [r, p] = e.dataset.go.split('?'); go(r, Object.fromEntries(new URLSearchParams(p || ''))); });
   $$('[data-done]', root).forEach(e => e.onclick = ev => { ev.stopPropagation(); quickDone(e.dataset.done); });
