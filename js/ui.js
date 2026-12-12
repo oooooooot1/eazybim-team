@@ -13,6 +13,7 @@ const NAV = [
   ['team', 'الفريق والصلاحيات', 'team', 'a'],
   ['files', 'الملفات والمستندات', 'files', 'a'],
   ['settings', 'الإعدادات', 'settings', 's'],
+  ['member', 'الملف الشخصي', 'user', 'v', 'hide'],
 ];
 const LV = { viewer: 0, admin: 1, super: 2 }, NEED = { v: 0, a: 1, s: 2 };
 const allowed = r => { if (r === 'account') return true; const n = NAV.find(x => x[0] === r); if (!n) return false;
@@ -114,7 +115,7 @@ function pwEyes() {
 }
 new MutationObserver(pwEyes).observe(document.documentElement, { childList: true, subtree: true });
 
-const PAGES = () => ({ home: pHome, mkt: pMkt, tech: pTech, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, files: pFiles, settings: pSettings, account: pAccount });
+const PAGES = () => ({ home: pHome, mkt: pMkt, tech: pTech, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, member: pMember, files: pFiles, settings: pSettings, account: pAccount });
 function render() {
   if (!db.members) return; project();
   // الدخول مربوط باسم المستخدم: لو اسم الشخص تغيّر من جهاز ثاني يلحقه هنا

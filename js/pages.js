@@ -113,7 +113,7 @@ function pHome() {
       <div class="ph2"><div class="h">${ic('reports', 'ic')} ${seeAll() ? 'تقدّم المشروع العام' : `تقدّم فريق ${myScope() === 'التقني' ? 'التقنية' : esc(myScope())}`}</div><span class="pc">%${pct}</span></div>
       <div class="bar"><i style="width:${pct}%"></i></div>
       <div class="tm-h">${ic('team', 'sm')} فريق العمل <span>· ${act} نشط اليوم</span></div>
-      <div class="tstrip">${db.members.map(m => `<div class="mm" ${isSuper() ? `data-go="tasks?owner=${encodeURIComponent(m.name)}"` : ''} title="${esc(m.name)} · ${activeToday(m.name) ? 'نشط اليوم' : 'ما له نشاط اليوم'}"><span class="on ${activeToday(m.name) ? 'yes' : ''}"></span>${av(m.name, 40)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></div>`).join('')}</div>
+      <div class="tstrip">${db.members.map(m => `<div class="mm" ${canProfile(m.name) ? `data-go="member?n=${encodeURIComponent(m.name)}" style="cursor:pointer"` : ''} title="${esc(m.name)} · ${activeToday(m.name) ? 'نشط اليوم' : 'ما له نشاط اليوم'}"><span class="on ${activeToday(m.name) ? 'yes' : ''}"></span>${av(m.name, 40)}<b>${esc(m.name)}</b><small>${esc(m.role)}</small></div>`).join('')}</div>
     </div>
     ${BRD.map(([tm, ti, a, b], i) => `<div class="${i ? 'a-tech' : 'a-mkt'}">${teamBoard(tm, ti, a, b)}</div>`).join('')}
     <div class="card a-orders"><div class="ch">${ic('orders', 'ic')} سجل الأوامر والقرارات <span class="muted" style="font-weight:700;font-size:13px">(Order Log)</span><span class="sp"></span>${dueReviews().length ? `<span class="pill amber">${dueReviews().length} تحتاج مراجعة</span>` : ''}</div>
@@ -159,15 +159,15 @@ const TEAMPG = {
 };
 /* أرشيف المهام: كل مهام الفريق من البداية (المفتوحة والمكتملة والملغاة)، وأي مهمة مقفولة ترجع بضغطة */
 const ATABS = { all: ['الكل', () => true], open: ['المفتوحة', isOpen], done: ['المكتملة', t => t.status === 'مكتملة'], cancel: ['الملغاة والمقترحة', t => t.status === 'ملغاة' || t.status === 'مقترحة'] };
-function archive(team) {
-  const all = (db.tasks || []).filter(t => teamOf(t.owner) === team || (!t.owner && t.team === team));
+function archive(team, who) {
+  const all = (db.tasks || []).filter(t => who ? t.owner === who : teamOf(t.owner) === team || (!t.owner && t.team === team));
   const tab = ATABS[q.at] ? q.at : 'all', s = (q.aq || '').toLowerCase(), lim = +q.an || 30;
   const act_ = t => t.doneAt || (t.updatedAt || t.createdAt || '').slice(0, 10);
   const L = all.filter(ATABS[tab][1]).filter(t => (!q.ao || t.owner === q.ao) && (!s || (t.title + ' ' + (t.details || '') + ' ' + (t.owner || '') + ' ' + t.id).toLowerCase().includes(s))).sort((a, b) => act_(b).localeCompare(act_(a)) || String(b.id).localeCompare(String(a.id)));
   const own = [...new Set(all.map(t => t.owner).filter(Boolean))];
-  return `<div class="card arch" id="arch"><div class="ch">${ic('history', 'ic')} أرشيف المهام <span class="muted" style="font-weight:700;font-size:13px">كل مهام الفريق من البداية (${all.length})</span></div>
+  return `<div class="card arch" id="arch"><div class="ch">${ic('history', 'ic')} أرشيف المهام <span class="muted" style="font-weight:700;font-size:13px">كل ${who ? 'مهامه' : 'مهام الفريق'} من البداية (${all.length})</span></div>
     <div class="tabs">${Object.entries(ATABS).map(([k, [l, f]]) => `<button data-at="${k}" class="${tab === k ? 'on' : ''}">${l}<span class="c">${all.filter(f).length}</span></button>`).join('')}</div>
-    <div class="chips"><input type="search" id="aq" placeholder="ابحث في الأرشيف…" value="${esc(q.aq || '')}">${own.length > 1 ? `<select id="ao" style="width:auto"><option value="">كل الأشخاص</option>${own.map(n => `<option ${q.ao === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}<span style="flex:1"></span><span class="muted" style="font-size:12.5px">${L.length} مهمة</span></div>
+    <div class="chips"><input type="search" id="aq" placeholder="ابحث في الأرشيف…" value="${esc(q.aq || '')}">${own.length > 1 && !who ? `<select id="ao" style="width:auto"><option value="">كل الأشخاص</option>${own.map(n => `<option ${q.ao === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}<span style="flex:1"></span><span class="muted" style="font-size:12.5px">${L.length} مهمة</span></div>
     ${L.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th>المهمة</th><th>المسؤول</th><th>الحالة</th><th>التاريخ</th><th></th></tr></thead><tbody>${L.slice(0, lim).map(t => `<tr class="rw" data-task="${t.id}"><td><div class="tt" style="font-weight:700">${esc(t.title)}</div><div class="muted" style="font-size:11.5px">${esc(t.id)}${t.doneAt ? ' · خلصت ' + esc(dShort(t.doneAt)) : ''}</div></td><td>${ownerCell(t.owner)}</td><td>${stPill(t.status)}</td><td style="white-space:nowrap">${esc(dShort(act_(t)))}</td><td>${isClosed(t) && canTouch(t) ? `<button class="btn ghost sm" data-reo="${t.id}">${ic('refresh', 'sm')} رجّعها</button>` : ''}</td></tr>`).join('')}</tbody></table></div>${L.length > lim ? `<button class="btn ghost fullb" id="amore">عرض ${Math.min(30, L.length - lim)} زيادة (باقي ${L.length - lim})</button>` : ''}` : '<div class="empty">ما فيه مهام هنا</div>'}</div>`;
 }
 function bindArchive() {
@@ -542,7 +542,7 @@ function perfView() {
   const max = Math.max(5, ...rows.map(r => r.open));
   const none = (db.tasks || []).filter(t => isOpen(t) && !t.owner).length;
   return `<div class="card"><div class="ch">${ic('reports', 'ic')} الحمل والأداء (آخر 7 أيام)</div><div class="scroll-x"><table class="tbl"><thead><tr><th>الشخص</th><th style="width:34%">الحمل الحالي (مهام مفتوحة)</th><th>متأخرة</th><th>للمراجعة</th><th>خلّص هالأسبوع</th><th>خلّص كلها</th><th>تقارير يومية</th></tr></thead><tbody>
-    ${rows.map(r => `<tr class="rw" data-go="tasks?tab=all&owner=${encodeURIComponent(r.m.name)}"><td>${ownerCell(r.m.name)}</td><td><div style="display:flex;gap:10px;align-items:center"><div class="bar" style="flex:1"><i style="width:${r.open / max * 100}%;${r.open > 8 ? 'background:linear-gradient(90deg,#EA580C,#DC2626)' : ''}"></i></div><b>${r.open}</b></div></td><td>${r.late ? `<span class="pill red">${r.late}</span>` : '0'}</td><td>${r.rev}</td><td><b style="color:var(--green)">${r.wk}</b></td><td>${r.all}</td><td>${r.rep}/7</td></tr>`).join('')}
+    ${rows.map(r => `<tr class="rw" ${canProfile(r.m.name) ? `data-go="member?n=${encodeURIComponent(r.m.name)}"` : ''}><td>${ownerCell(r.m.name)}</td><td><div style="display:flex;gap:10px;align-items:center"><div class="bar" style="flex:1"><i style="width:${r.open / max * 100}%;${r.open > 8 ? 'background:linear-gradient(90deg,#EA580C,#DC2626)' : ''}"></i></div><b>${r.open}</b></div></td><td>${r.late ? `<span class="pill red">${r.late}</span>` : '0'}</td><td>${r.rev}</td><td><b style="color:var(--green)">${r.wk}</b></td><td>${r.all}</td><td>${r.rep}/7</td></tr>`).join('')}
     </tbody></table></div>${none ? `<div class="lockbar" style="margin:14px 0 0">${ic('alert')} ${none} مهمة مفتوحة بدون مسؤول، ما تنحسب على أحد. <a data-go="tasks?tab=all&owner=—">وزّعها</a></div>` : ''}</div>`;
 }
 function weekView() {
@@ -675,9 +675,9 @@ const PERMS = [
 function pTeam() {
   return `${ph('team', 'الفريق والصلاحيات', 'مين مسؤول عن وش، وكل واحد وش يقدر يسوي', isSuper() ? `<button class="btn" id="addM">${ic('plus')} شخص جديد</button>` : '')}
   <div class="people">${db.members.map(m => { const T = (db.tasks || []).filter(t => t.owner === m.name);
-    return `<div class="card pc"><div class="top">${av(m.name)}<div style="flex:1;min-width:0"><div class="nm">${esc(m.name)}</div><div class="muted" style="font-size:13px">${esc(m.role)}${m.team ? ' · ' + esc(m.team) : ''}</div>
+    return `<div class="card pc"><div class="top" ${canProfile(m.name) ? `data-go="member?n=${encodeURIComponent(m.name)}" style="cursor:pointer" title="الملف الشخصي"` : ''}>${av(m.name)}<div style="flex:1;min-width:0"><div class="nm">${esc(m.name)}</div><div class="muted" style="font-size:13px">${esc(m.role)}${m.team ? ' · ' + esc(m.team) : ''}</div>
       <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap"><span class="pill ${m.access === 'super' ? 'navy' : m.access === 'admin' ? '' : 'grey'}">${ic('shield', 'sm')} ${esc(roleLabel(m))}</span>${activeToday(m.name) ? '<span class="pill green">نشط اليوم</span>' : ''}${isSuper() ? (m.username ? `<span class="pill grey" dir="ltr">@${esc(m.username)}</span>` : '<span class="pill amber">بدون حساب</span>') : ''}</div></div></div>
-      <div class="stats"><div data-go="tasks?tab=all&owner=${encodeURIComponent(m.name)}"><b>${T.filter(isOpen).length}</b><small>مفتوحة</small></div><div data-go="tasks?tab=late&owner=${encodeURIComponent(m.name)}"><b style="color:var(--red)">${T.filter(t => isOpen(t) && tState(t) === 'late').length}</b><small>متأخرة</small></div><div data-go="tasks?tab=done&owner=${encodeURIComponent(m.name)}"><b style="color:var(--green)">${T.filter(t => t.status === 'مكتملة').length}</b><small>مكتملة</small></div><div data-go="orders?who=${encodeURIComponent(m.name)}"><b>${(db.decisions || []).filter(d => d.who === m.name).length}</b><small>أوامره</small></div></div>
+      <div class="stats"><div data-go="member?n=${encodeURIComponent(m.name)}"><b>${T.filter(isOpen).length}</b><small>مفتوحة</small></div><div data-go="member?n=${encodeURIComponent(m.name)}"><b style="color:var(--red)">${T.filter(t => isOpen(t) && tState(t) === 'late').length}</b><small>متأخرة</small></div><div data-go="member?n=${encodeURIComponent(m.name)}"><b style="color:var(--green)">${T.filter(t => t.status === 'مكتملة').length}</b><small>مكتملة</small></div><div data-go="orders?who=${encodeURIComponent(m.name)}"><b>${(db.decisions || []).filter(d => d.who === m.name).length}</b><small>أوامره</small></div></div>
       ${!isSuper() && isLead() && m.team === myTeam() ? `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn soft sm" data-nt="${esc(m.name)}">${ic('plus', 'sm')} مهمة له</button></div>` : ''}${isSuper() ? `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn soft sm" data-nt="${esc(m.name)}">${ic('plus', 'sm')} مهمة له</button><button class="btn ghost sm" data-em="${m.id}">${ic('edit', 'sm')} تعديل</button>${m.username ? `<button class="btn ghost sm" data-ac="${m.id}:reset">كلمة مرور جديدة</button>${m.name !== me ? `<button class="btn ghost sm" data-ac="${m.id}:off">إيقاف الحساب</button>` : ''}` : `<button class="btn soft sm" data-ac="${m.id}:new">${ic('user', 'sm')} سوِّ له حساب</button>`}</div>` : ''}</div>`; }).join('')}</div>
   <div class="card" style="margin-top:18px"><div class="ch">${ic('shield', 'ic')} الصلاحيات</div><div class="scroll-x"><table class="tbl matrix"><thead><tr><th>وش يقدر يسوي</th>${ROLES.map(([a, sc]) => `<th>${esc(roleName(a, sc))}</th>`).join('')}</tr></thead><tbody>
     ${PERMS.map(r => `<tr><td>${esc(r[0])}</td>${ROLES.map(rl => { const x = r[1](...rl); return `<td>${x === 1 ? `<span style="color:var(--green)">${ic('check')}</span>` : x ? `<span style="font-size:12px;font-weight:700">${esc(x)}</span>` : '<span class="muted">—</span>'}</td>`; }).join('')}</tr>`).join('')}
@@ -852,15 +852,16 @@ pSettings.bind = () => {
 };
 function dl(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
 let LOGD = null;
+async function fetchLog(force) {
+  if (LOGD && !force) return LOGD;
+      const [C, A] = await Promise.all([store.log(1000), store.get('data/activity.json').then(r => r.text ? JSON.parse(r.text) : []).catch(() => [])]);
+      LOGD = [...C.filter(c => !/: (رسالة|نشاط)$/.test(c.msg)).map(c => { const [who, ...r] = c.msg.split(': '); return { at: c.at, who: r.length ? who : '', text: (r.length ? r.join(': ') : c.msg).replace(/\b([TDLF])-\d{2,4}\b/g, m => { const x = [...(db.tasks || []), ...(db.decisions || []), ...(db.launch || []), ...(db.files || [])].find(y => y.id === m); return x ? '«' + String(x.title || x.text || x.item || x.name || m).slice(0, 50) + '»' : m; }), k: 'edit' }; }),
+        ...A.map(x => ({ at: x.at, who: x.by, text: x.a, k: /^دخل|^فتح النظام/.test(x.a) ? 'login' : 'open' }))].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 1500);
+  return LOGD;
+}
 async function loadLog() {
   try {
-    if (!LOGD || loadLog.force) {
-      $('#sbody').innerHTML = '<div class="card"><div class="empty">يحمّل السجل…</div></div>';
-      const [C, A] = await Promise.all([store.log(500), store.get('data/activity.json').then(r => r.text ? JSON.parse(r.text) : []).catch(() => [])]);
-      LOGD = [...C.filter(c => !/: (رسالة|نشاط)$/.test(c.msg)).map(c => { const [who, ...r] = c.msg.split(': '); return { at: c.at, who: r.length ? who : '', text: (r.length ? r.join(': ') : c.msg).replace(/\b([TDLF])-\d{2,4}\b/g, m => { const x = [...(db.tasks || []), ...(db.decisions || []), ...(db.launch || []), ...(db.files || [])].find(y => y.id === m); return x ? '«' + String(x.title || x.text || x.item || x.name || m).slice(0, 50) + '»' : m; }), k: 'edit' }; }),
-        ...A.map(x => ({ at: x.at, who: x.by, text: x.a, k: /^دخل|^فتح النظام/.test(x.a) ? 'login' : 'open' }))].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 500);
-      loadLog.force = false;
-    }
+    if (!LOGD || loadLog.force) { $('#sbody').innerHTML = '<div class="card"><div class="empty">يحمّل السجل…</div></div>'; await fetchLog(true); loadLog.force = false; }
     const f = q.lk || '', w = q.lw || '', L = LOGD.filter(x => (!f || x.k === f) && (!w || x.who === w));
     const KI = { edit: ['edit', 'تعديل', ''], login: ['user', 'دخول', 'green'], open: ['eye', 'فتح', 'grey'] };
     $('#sbody').innerHTML = `<div class="card"><div class="ch">${ic('history', 'ic')} آخر ${LOGD.length} حركة<span class="sp"></span><button class="btn ghost sm" id="lgR">${ic('refresh', 'sm')} تحديث</button></div>
@@ -872,3 +873,53 @@ async function loadLog() {
     $('#lgR').onclick = () => { loadLog.force = true; loadLog(); };
   } catch (e) { $('#sbody').innerHTML = `<div class="card empty">${esc(errMsg(e))}</div>`; }
 }
+
+/* ---------- الملف الشخصي: معلومات الشخص، مهامه، تقييمه، وكل حركاته ---------- */
+const canProfile = n => n === me || isSuper() || (isLead() && teamOf(n) === myTeam()) || (seeAll() && !isViewer() && access() === 'super');
+function rating(n) {
+  const T = (RAW.tasks || db.tasks || []).filter(t => t.owner === n && t.status !== 'ملغاة' && t.status !== 'مقترحة');
+  const D = T.filter(t => t.status === 'مكتملة'), O = T.filter(isOpen), late = O.filter(t => tState(t) === 'late');
+  const withDue = D.filter(t => t.due && t.doneAt), onTime = withDue.filter(t => t.doneAt <= t.due);
+  const d14 = addDays(today(), -13), days = new Set([...(RAW.tasks || []).filter(t => t.updatedBy === n || t.owner === n && t.doneAt).map(t => t.doneAt || (t.updatedAt || '').slice(0, 10)), ...(RAW.daily || []).filter(r => r.member === n).map(r => r.date)].filter(d => d && d >= d14));
+  if (!T.length) return null;
+  const P = [
+    ['الالتزام بالموعد', withDue.length ? Math.round(onTime.length / withDue.length * 100) : 100, 40, withDue.length ? `${onTime.length} من ${withDue.length} خلصت في موعدها` : 'ما فيه مهام بموعد خلصت'],
+    ['نسبة الإنجاز', Math.round(D.length / T.length * 100), 30, `خلّص ${D.length} من ${T.length}`],
+    ['بدون تأخير الحين', O.length ? Math.round((1 - late.length / O.length) * 100) : 100, 20, late.length ? `${late.length} مهمة متأخرة الحين` : 'ولا مهمة متأخرة'],
+    ['النشاط (آخر 14 يوم)', Math.min(100, Math.round(days.size / 10 * 100)), 10, `نشط ${days.size} يوم`],
+  ];
+  return { P, score: Math.round(P.reduce((a, p) => a + p[1] * p[2], 0) / 100) };
+}
+function pMember() {
+  const n = q.n || me, m = memOf(n);
+  if (!m || !canProfile(n)) return `${ph('user', 'الملف الشخصي', '')}<div class="card empty">ما تقدر تفتح هالملف</div>`;
+  const T = (db.tasks || []).filter(t => t.owner === n), O = sortTasks(T.filter(isOpen)), late = O.filter(t => tState(t) === 'late').length;
+  const w = addDays(today(), -6), dn = T.filter(t => t.status === 'مكتملة'), R = rating(n);
+  const k4 = (l, v, c) => `<div class="tk ${c}"><small>${l}</small><b>${v}</b></div>`;
+  const lbl = R ? (R.score >= 85 ? ['ممتاز', 'green'] : R.score >= 70 ? ['جيد جدًا', ''] : R.score >= 50 ? ['يحتاج متابعة', 'amber'] : ['ضعيف', 'red']) : null;
+  return `${ph('user', esc(n), `${esc(m.role || '')}${m.team ? ' · ' + esc(m.team) : ''} · ${esc(roleLabel(m))}`, `<a class="btn ghost" data-go="team">${ic('team', 'sm')} الفريق</a>`)}
+    <div class="mprof">
+      <div class="card mhead">${av(n, 84)}<div><div class="nm">${esc(n)}</div><div class="muted">${esc(m.role || '')}</div><div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><span class="pill navy">${ic('shield', 'sm')} ${esc(roleLabel(m))}</span>${m.team ? `<span class="pill">${esc(m.team)}</span>` : ''}${activeToday(n) ? '<span class="pill green">نشط اليوم</span>' : '<span class="pill grey">ما له نشاط اليوم</span>'}</div></div></div>
+      <div class="tkpis mk">${k4('المفتوحة', O.length, '')}${k4('قيد التنفيذ', O.filter(t => t.status === 'قيد التنفيذ').length, 'teal')}${k4('المتأخرة', late, late ? 'red' : '')}${k4('المكتملة', dn.length, 'green')}${k4('خلّص هالأسبوع', dn.filter(t => t.doneAt >= w).length, 'green')}</div>
+      <div class="card mrate"><div class="ch">${ic('flag', 'ic')} تقييمه</div>${R ? `<div class="rsc"><b>${R.score}</b><small>/100</small><span class="pill ${lbl[1]}">${lbl[0]}</span></div>
+        ${R.P.map(([l, v, wt, d]) => `<div class="rrow"><div class="rl"><b>${l}</b><span class="muted">${esc(d)} · وزنه ${wt}%</span></div><div class="bar"><i style="width:${v}%"></i></div><b class="rv">${v}%</b></div>`).join('')}
+        <div class="hint">التقييم ينحسب لحاله من مهامه في النظام.</div>` : '<div class="empty">ما عليه مهام لسه، فما فيه تقييم</div>'}</div>
+      <div class="card mopen"><div class="ch">${ic('tasks', 'ic')} مهامه المفتوحة <span class="muted" style="font-weight:700;font-size:13px">(${O.length})</span></div><div class="tlist">${O.length ? O.map(t => tcard(t)).join('') : '<div class="tempty">ما عليه مهام مفتوحة</div>'}</div></div>
+    </div>
+    ${archive(m.team, n)}
+    <div class="card" style="margin-top:16px"><div class="ch">${ic('history', 'ic')} سجل حركاته في النظام<span class="sp"></span><span id="mlc"></span></div><div id="mlog"><div class="empty">يحمّل السجل…</div></div></div>`;
+}
+pMember.bind = async () => {
+  pHome.bind(); bindArchive();
+  const n = q.n || me, box = $('#mlog'); if (!box) return;
+  const KI = { edit: ['edit', 'تعديل', ''], login: ['user', 'دخول', 'green'], open: ['eye', 'فتح', 'grey'] };
+  try {
+    const L = (await fetchLog()).filter(x => x.who === n);
+    if (route !== 'member' || !$('#mlog')) return;
+    const f = pMember.k || '', lim = pMember.lim || 60, F = L.filter(x => !f || x.k === f);
+    $('#mlc').innerHTML = `<div class="chips" style="margin:0">${[['', 'الكل'], ['edit', 'التعديلات'], ['login', 'الدخول'], ['open', 'وش فتح']].map(([k, l]) => `<button class="btn ${f === k ? 'soft' : 'ghost'} sm" data-mk="${k}">${l} (${L.filter(x => !k || x.k === k).length})</button>`).join('')}</div>`;
+    $('#mlog').innerHTML = `<div class="feed">${F.slice(0, lim).map(x => `<div class="fi" style="cursor:default"><div class="b"><div class="h"><span class="pill ${KI[x.k][2]}">${ic(KI[x.k][0], 'sm')} ${KI[x.k][1]}</span><span class="tm">${esc(stamp(x.at))}</span></div><div class="t">${esc(x.text)}</div></div></div>`).join('') || '<div class="empty">ما فيه حركات مسجّلة</div>'}</div>${F.length > lim ? '<button class="btn ghost fullb" id="mlm">عرض أكثر</button>' : ''}`;
+    $$('[data-mk]').forEach(b => b.onclick = () => { pMember.k = b.dataset.mk; pMember.lim = 60; pMember.bind(); });
+    const mm = $('#mlm'); if (mm) mm.onclick = () => { pMember.lim = lim + 60; pMember.bind(); };
+  } catch (e) { box.innerHTML = `<div class="empty">${esc(errMsg(e))}</div>`; }
+};

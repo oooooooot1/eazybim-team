@@ -716,3 +716,16 @@ body.docbig .desk{padding:20px 12px 40px}
 /* v22: أرشيف المهام وزر التراجع */
 .arch{margin-top:16px}.arch .tt{max-width:min(640px,45vw)}
 .toast .tundo{margin-inline-start:10px;background:#fff;color:var(--blue);border:0;border-radius:8px;padding:3px 12px;font-weight:800;cursor:pointer;font-family:inherit}
+
+/* v23: الملف الشخصي */
+.mprof{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.mprof .mhead{display:flex;gap:16px;align-items:center}.mprof .mhead .nm{font-size:22px;font-weight:800;color:var(--navy)}
+.mprof .mk{grid-column:1/-1;margin:0;grid-template-columns:repeat(5,1fr)}
+.mprof .mhead{grid-column:1/-1}
+.mrate .rsc{display:flex;align-items:baseline;gap:8px;margin-bottom:14px}.mrate .rsc b{font-size:44px;line-height:1;color:var(--navy)}.mrate .rsc small{color:var(--mute);font-weight:800}
+.mrate .rrow{display:grid;grid-template-columns:1fr 160px 48px;gap:12px;align-items:center;padding:9px 0;border-top:1px dashed var(--line)}
+.mrate .rl{display:flex;flex-direction:column;gap:2px;font-size:13.5px}.mrate .rl .muted{font-size:12px}
+.mrate .bar{height:8px;border-radius:9px;background:#E8EEF6;overflow:hidden}.mrate .bar i{display:block;height:100%;background:linear-gradient(90deg,#1565D8,#22C3E0);border-radius:9px}
+.mrate .rv{text-align:left;direction:ltr;font-size:14px}
+.mopen .tlist{max-height:430px;overflow:auto}
+@media (max-width:1100px){.mprof{grid-template-columns:1fr}.mprof .mk{grid-template-columns:repeat(2,1fr)}}
