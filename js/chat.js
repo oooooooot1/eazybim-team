@@ -6,7 +6,8 @@ const readMap = () => { try { return JSON.parse(localStorage.getItem('ez_read_' 
 function markRead(id) { const r = readMap(), n = ((db.chat || {})[id] || {}).n || 0; if (r[id] !== n) { r[id] = n; localStorage.setItem('ez_read_' + me, JSON.stringify(r)); } }
 const dmId = (a, b) => 'dm-' + [a, b].sort().join('-');
 function convList() {
-  const idx = db.chat || {}, my = meM().id, L = [{ id: 'team', name: 'الفريق كله', group: true, sub: `${(db.members || []).length} أشخاص` }];
+  const idx = db.chat || {}, my = meM().id, G = [['team', 'الفريق كله', null], ['g-mkt', 'قروب التسويق', 'التسويق'], ['g-tech', 'قروب التقنية', 'التقني']], all = rawM();
+  const L = G.filter(([, , tm]) => tm ? seeAll() || myScope() === tm || meM().team === tm : seeAll()).map(([id, name, tm]) => ({ id, name, group: true, sub: `${tm ? all.filter(m => m.team === tm || scopeOf(m) === tm).length : all.length} أشخاص` }));
   (db.members || []).filter(m => m.name !== me).forEach(m => L.push({ id: dmId(my, m.id), name: m.name, sub: m.role }));
   return L.map(c => ({ ...c, last: idx[c.id] })).sort((a, b) => ((b.last && b.last.at) || '').localeCompare((a.last && a.last.at) || ''));
 }
@@ -74,7 +75,7 @@ async function selectConv(id) {
   $('#chat').classList.add('in-conv');
   $('#chConv').innerHTML = `<div class="ch-h"><button class="iconbtn sm back-m" id="chB" title="رجوع">${ic('down')}</button>${convAv(c)}<div style="min-width:0"><b style="display:block">${esc(c.name)}</b><small class="muted">${c.group ? (db.members || []).map(m => esc(m.name)).join('، ') : esc(c.sub)}</small></div></div>
     <div class="ch-msgs" id="chMsgs"><div class="empty">يحمّل…</div></div>
-    <div class="ch-in" id="chIn"><button class="iconbtn sm att" id="chA" title="أرسل صورة">${CI.img}</button><input type="file" id="chF" accept="image/*" multiple hidden><textarea id="chT" rows="1" placeholder="اكتب رسالة…" title="Enter للإرسال، Shift+Enter سطر جديد"></textarea><button class="btn snd" id="chS" title="سجّل رسالة صوتية">${CI.mic}</button></div>
+    ${isViewer() ? '<div class="ch-in muted" style="justify-content:center;font-size:13px">مشاهد مستقل: تقرأ بس</div>' : ''}<div class="ch-in" id="chIn" ${isViewer() ? 'hidden' : ''}><button class="iconbtn sm att" id="chA" title="أرسل صورة">${CI.img}</button><input type="file" id="chF" accept="image/*" multiple hidden><textarea id="chT" rows="1" placeholder="اكتب رسالة…" title="Enter للإرسال، Shift+Enter سطر جديد"></textarea><button class="btn snd" id="chS" title="سجّل رسالة صوتية">${CI.mic}</button></div>
     <div class="ch-rec" id="chR" hidden><button class="iconbtn sm" id="chRx" title="إلغاء التسجيل">${ic('trash')}</button><span class="rdot"></span><b id="chRt">0:00</b><span class="muted" style="flex:1">يسجّل… (أقصى 5 دقايق)</span><button class="btn snd" id="chRs" title="أرسل التسجيل">${CI.send}</button></div>`;
   $('#chB').onclick = () => { if (REC) stopRec(false); CH.conv = null; $('#chat').classList.remove('in-conv'); renderList(); };
   const t = $('#chT'), sb = $('#chS'), mode = () => { const txt = !!t.value.trim(); sb.innerHTML = txt ? CI.send : CI.mic; sb.title = txt ? 'إرسال' : 'سجّل رسالة صوتية'; };
@@ -235,7 +236,7 @@ async function chatNotify(prev) {
   for (const c of L) {
     let lm = null; try { const r = await store.get(chPath(c.id)); const M = r.text ? JSON.parse(r.text) : []; lm = M[M.length - 1]; } catch { }
     const who = (lm && lm.by) || c.last.by, txt = !lm ? 'رسالة جديدة' : lm.kind === 'img' ? '📷 صورة' + (lm.text ? ': ' + lm.text : '') : lm.kind === 'voice' ? '🎤 رسالة صوتية' : lm.text || 'رسالة جديدة';
-    notify({ title: c.group ? `💬 ${who} في قروب الفريق` : `💬 ${who}`, body: txt.slice(0, 160), icon: '💬', sound: 'msg', tag: 'chat-' + c.id, target: { chat: c.id } });
+    notify({ title: c.group ? `💬 ${who} في ${c.name}` : `💬 ${who}`, body: txt.slice(0, 160), icon: '💬', sound: 'msg', tag: 'chat-' + c.id, target: { chat: c.id } });
   }
 }
 /* نغمة قصيرة للرسالة الجديدة */

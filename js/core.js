@@ -153,9 +153,9 @@ const db = {}; let me = ''; let SES = null; let lastSync = null; let lastHead = 
 async function loadAll() {
   const r = await Promise.all(FILES.map(f => store.get(`data/${f}.json`)));
   FILES.forEach((f, i) => db[f] = r[i].text ? JSON.parse(r[i].text) : (OBJ.has(f) ? {} : []));
-  lastSync = new Date();
+  project(); lastSync = new Date();
 }
-async function mutate(name, fn, msg) { return mutatePath(`data/${name}.json`, OBJ.has(name) ? {} : [], fn, msg, d => db[name] = d); }
+async function mutate(name, fn, msg) { return mutatePath(`data/${name}.json`, OBJ.has(name) ? {} : [], fn, msg, d => { db[name] = d; project(); }); }
 async function mutatePath(path, def, fn, msg, done) {
   for (let a = 0; a < 8; a++) {
     if (a) await new Promise(r => setTimeout(r, 150 * a + Math.random() * 400)); // انتظار عشوائي يفك التزاحم لما أكثر من واحد يحفظ بنفس اللحظة
@@ -177,10 +177,38 @@ function errMsg(e) {
 async function act(fn, ok = 'انحفظ') { try { const r = await fn(); if (ok) toast(ok); render(); return r; } catch (e) { console.error(e); toast(errMsg(e), true); } }
 
 /* ---------- الصلاحيات ---------- */
-const meM = () => (db.members || []).find(m => m.name === me) || {};
+/* الصلاحيات: فريق (مدير، تسويق، تقنية) × مستوى (أدمن، سوبر أدمن)، أو مشاهد مستقل */
+const RAW = {}, PROJ = {};
+const SCOPES = { 'الإدارة': 'مدير', 'التسويق': 'تسويق', 'التقني': 'تقنية' };
+const ROLES = [['super', 'الإدارة'], ['admin', 'الإدارة'], ['super', 'التسويق'], ['admin', 'التسويق'], ['super', 'التقني'], ['admin', 'التقني'], ['viewer', '']];
+const rawM = () => RAW.members || db.members || [];
+const memOf = n => rawM().find(m => m.name === n);
+const scopeOf = m => !m || !m.access || m.access === 'viewer' ? '' : (m.scope || m.team || '');
+const roleName = (a, sc) => a === 'viewer' || !a ? 'مشاهد مستقل' : `${ACCESS[a]} ${SCOPES[sc] || sc}`;
+const roleLabel = m => m ? roleName(m.access, scopeOf(m)) : '';
+const meM = () => rawM().find(m => m.name === me) || {};
 const access = () => meM().access || 'viewer';
+const myScope = () => scopeOf(meM());
+const isViewer = () => access() === 'viewer';
+const seeAll = () => isViewer() || myScope() === 'الإدارة';
 const canEdit = () => access() === 'admin' || access() === 'super';
-const isSuper = () => access() === 'super';
+const isSuper = () => access() === 'super' && myScope() === 'الإدارة';
+const isLead = () => access() === 'super';
+/* كل فريق يشوف بياناته بس: التسويق ما يشوف شي عن التقنية والعكس. الإدارة والمشاهد يشوفون الكل */
+function scopeFilter(f, d) {
+  if (!me || !Array.isArray(d) || !memOf(me) || seeAll()) return d;
+  const my = myScope(), sc = n => scopeOf(memOf(n)), tm = n => (memOf(n) || {}).team || '';
+  const mine = x => [x.owner, x.assignee, x.createdBy, x.member, x.requestedBy].includes(me);
+  if (f === 'members') return d.filter(m => m.name === me || scopeOf(m) === 'الإدارة' || m.team === my || scopeOf(m) === my);
+  if (f === 'tasks') return d.filter(t => t.owner === me || (t.owner ? tm(t.owner) === my : t.team === my));
+  if (f === 'launch') return [];
+  if (['decisions', 'minutes', 'files', 'daily'].includes(f)) return d.filter(x => { const s = x.team || sc(x.createdBy || x.member); return mine(x) || !(x.createdBy || x.member || x.team) || s === 'الإدارة' || s === my || (x.assignee && (sc(x.assignee) === my || tm(x.assignee) === my)); });
+  return d;
+}
+function project() {
+  FILES.forEach(f => { if (db[f] !== undefined && db[f] !== PROJ[f]) RAW[f] = db[f]; });
+  FILES.forEach(f => { if (RAW[f] !== undefined) db[f] = PROJ[f] = scopeFilter(f, RAW[f]); });
+}
 const S = () => db.settings || {};
 const PRIS = () => S().priorities || [{ name: 'عاجل', color: '#DC2626', sla: 1 }, { name: 'مرتفع', color: '#EA580C', sla: 3 }, { name: 'متوسط', color: '#D97706', sla: 7 }, { name: 'منخفض', color: '#16A34A', sla: 14 }];
 const priOf = n => PRIS().find(p => p.name === n) || { name: n || '—', color: '#94A3B8', sla: 7 };

@@ -15,7 +15,8 @@ const NAV = [
   ['settings', 'الإعدادات', 'settings', 's'],
 ];
 const LV = { viewer: 0, admin: 1, super: 2 }, NEED = { v: 0, a: 1, s: 2 };
-const allowed = r => { if (r === 'account') return true; const n = NAV.find(x => x[0] === r); return n && LV[access()] >= NEED[n[3]]; };
+const allowed = r => { if (r === 'account') return true; const n = NAV.find(x => x[0] === r); if (!n) return false;
+  if (n[3] === 's') return isSuper(); if (r === 'mkt') return seeAll() || myScope() === 'التسويق'; if (r === 'tech') return seeAll() || myScope() === 'التقني'; return true; };
 let route = 'home', q = {};
 function parseRoute() {
   const h = location.hash.replace(/^#\/?/, ''); const [r, s] = h.split('?');
@@ -78,7 +79,7 @@ function shell(body) {
   const n = notes(), nn = n.filter(x => x.fresh).length;
   return `<div class="shell"><aside class="side" id="side">
     <a class="logo" href="#/home"><img src="assets/logo-dark.png" alt="eazyBIM"></a>
-    <div class="who" id="who" style="cursor:pointer" title="حسابي">${av(me, 46)}<div><b>${esc(me)}</b><small>${esc(ACCESS[access()])}${DEMO ? ' · تجربة' : ''}</small></div></div>
+    <div class="who" id="who" style="cursor:pointer" title="حسابي">${av(me, 46)}<div><b>${esc(me)}</b><small>${esc(roleLabel(meM()))}${DEMO ? ' · تجربة' : ''}</small></div></div>
     <nav class="nav">${nav}</nav>
     <div class="foot"><button class="chatbtn" data-chat>${ic('msg')}<span>المحادثات</span>${chatUnread() ? `<span class="cnt">${chatUnread()}</span>` : ''}</button></div>
   </aside><main>
@@ -115,7 +116,7 @@ new MutationObserver(pwEyes).observe(document.documentElement, { childList: true
 
 const PAGES = () => ({ home: pHome, mkt: pMkt, tech: pTech, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, files: pFiles, settings: pSettings, account: pAccount });
 function render() {
-  if (!db.members) return;
+  if (!db.members) return; project();
   // الدخول مربوط باسم المستخدم: لو اسم الشخص تغيّر من جهاز ثاني يلحقه هنا
   if (!DEMO && SES) { const byU = db.members.find(m => (m.username || '') === SES.u); if (byU && byU.name !== me) { me = byU.name; saveSession({ ...SES, me }, !!localStorage.getItem('ez_s')); } }
   if (!me || !db.members.some(m => m.name === me)) { if (DEMO) return pickMe(); return app(`<div class="login"><div class="card box">اسمك «${esc(me)}» مو موجود في الفريق. كلّم المدير. <button class="btn sm" onclick="logout()">خروج</button></div></div>`); }
@@ -216,7 +217,7 @@ function confirmBox(text, yes = 'نعم') { return new Promise(res => { modal(`<
 
 /* ---------- قائمة الحساب ---------- */
 function acctMenu(anchor) {
-  popOver(anchor, `<h4>${esc(me)} · ${esc(ACCESS[access()])}</h4>
+  popOver(anchor, `<h4>${esc(me)} · ${esc(roleLabel(meM()))}</h4>
     <div class="pi" id="pm1">${ic('user')}<div><b>حسابي</b><div class="muted" style="font-size:12px">صورتك وبياناتك وكلمة المرور والتنبيهات</div></div></div>
     <div class="pi" id="pm3">${ic('logout')}<div><b>خروج من هالجهاز</b></div></div>`, p => {
     $('#pm1', p).onclick = () => { closePop(); go('account'); };
@@ -329,7 +330,7 @@ function setupView(err) {
       await authPut('t.json', { v: 1, ...(await seal(await rawKey(K), { token: GH.token })) }, undefined, 'تجهيز النظام');
       await authPut(await uPath(u), await userBlob(pw, { k, member: m.name, u: normU(u) }), undefined, 'حساب جديد');
       saveSession({ token: GH.token, k, me: m.name, u: normU(u) }, true);
-      await mutate('members', arr => { const x = arr.find(a => a.id === mid); x.username = normU(u); x.access = 'super'; }, 'جهّز النظام وسوّى حسابه');
+      await mutate('members', arr => { const x = arr.find(a => a.id === mid); x.username = normU(u); x.access = 'super'; x.scope = 'الإدارة'; }, 'جهّز النظام وسوّى حسابه');
       await boot();
     } catch (e) { setupView(e.message); }
   };
@@ -400,7 +401,7 @@ function pAccount() {
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn ghost sm" id="accPhB">${ic('upload', 'sm')} ${ACC.photo ? 'غيّر الصورة' : 'حط صورة'}</button>${ACC.photo ? `<button class="btn ghost sm" id="accPx">شيل الصورة</button>` : ''}</div></div></div>
       <div class="g2"><div class="field"><label class="l">الاسم</label><input id="accName" value="${esc(ACC.name ?? me)}" maxlength="40"><div class="hint">لو غيّرته، يتغيّر في كل المهام والقرارات والمحادثات.</div></div>
         <div class="field"><label class="l">المسمّى الوظيفي</label><input id="accRole" value="${esc(ACC.role)}"></div></div>
-      <div class="g2"><div class="field"><label class="l">العضوية (الصلاحية)</label><div class="ro-v"><span class="pill ${access() === 'super' ? 'navy' : access() === 'admin' ? '' : 'grey'}">${esc(ACCESS[access()])}</span>${isSuper() ? ' <a data-go="team" style="font-size:12.5px">تتغيّر من «الفريق والصلاحيات»</a>' : ''}</div></div>
+      <div class="g2"><div class="field"><label class="l">العضوية (الصلاحية)</label><div class="ro-v"><span class="pill ${access() === 'super' ? 'navy' : access() === 'admin' ? '' : 'grey'}">${esc(roleLabel(meM()))}</span>${isSuper() ? ' <a data-go="team" style="font-size:12.5px">تتغيّر من «الفريق والصلاحيات»</a>' : ''}</div></div>
         <div class="field"><label class="l">الفريق</label><div class="ro-v">${esc(m.team || '—')}</div></div></div>
       <div class="acts" style="margin-top:6px"><button class="btn" id="accSv">${ic('check', 'sm')} حفظ الملف</button></div></div>
 

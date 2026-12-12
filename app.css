@@ -707,3 +707,8 @@ body.docbig .desk{padding:20px 12px 40px}
 .gantt2 .gl .gn{margin-inline-start:auto;color:var(--mute);font-weight:800;font-size:11.5px;direction:ltr}
 .gantt2 .gl div{display:flex;align-items:center;gap:8px}
 .tqa{margin-bottom:16px;padding:16px 18px!important}.tqa .qa{margin:0}
+
+/* v19: لوحة فريق وحدة لما الشخص يشوف فريقه بس */
+.dash2.solo{grid-template-areas:"kpi kpi prog prog" "mkt mkt mkt mkt" "orders gantt gantt gantt"}
+@media (max-width:1500px){.dash2.solo{grid-template-areas:"kpi kpi" "prog prog" "mkt mkt" "gantt gantt" "orders orders"}}
+@media (max-width:760px){.dash2.solo{grid-template-areas:"kpi" "prog" "mkt" "orders" "gantt"}}

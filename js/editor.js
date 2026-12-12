@@ -52,7 +52,7 @@ function exportDoc(title, html) {
 const AL = d => `<svg class="i sm" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 function pMinutes() {
   const M = db.minutes || [], id = q.id && M.some(m => m.id === q.id) ? q.id : (M[0] || {}).id, m = M.find(x => x.id === id);
-  return `${ph('minutes', 'الاجتماعات والمحاضر', 'مفكرة الاجتماعات: تكتب فيها زي Word، وتنحفظ لحالها، وأي سطر يصير مهمة أو قرار', `<button class="btn" id="newDoc">${ic('plus')} محضر جديد</button>`)}
+  return `${ph('minutes', 'الاجتماعات والمحاضر', 'مفكرة الاجتماعات: تكتب فيها زي Word، وتنحفظ لحالها، وأي سطر يصير مهمة أو قرار', canEdit() ? `<button class="btn" id="newDoc">${ic('plus')} محضر جديد</button>` : '')}
   <div class="wd"><div class="card docs" style="padding:12px"><div style="font-weight:800;color:var(--navy);padding:4px 8px 8px">المحاضر (${M.length})</div>
       ${M.map(x => `<div class="di ${x.id === id ? 'on' : ''}" data-doc="${x.id}">${ic('word')}<div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.title)}</div><small>${esc(x.updatedBy || x.createdBy || '')} · ${esc(nice((x.updatedAt || x.createdAt || '').slice(0, 10)))}${lockedByOther(x) ? ' · ✎ ' + esc(x.lock.by) : ''}</small></div></div>`).join('') || '<div class="empty">ما فيه محاضر</div>'}
       <div class="outline" id="outline"></div></div>
@@ -72,12 +72,12 @@ function pMinutes() {
         <span id="dSt">…</span><span id="dWc"></span><span class="sp"></span>
         <span class="lgd"><span style="color:#EE0000">● تم</span><span style="color:#0070C0">● قيد العمل</span><span style="color:#111">● عام / لسه</span><span style="background:#FFE066;padding:0 6px;border-radius:5px">يحتاج تركيز</span></span>
         <input id="dFind" type="search" placeholder="ابحث في المحضر" style="width:170px;padding:4px 10px" value="${esc(q.find || '')}">
-        ${isSuper() ? `<button class="btn ghost sm" id="dDel" title="حذف المحضر">${ic('trash', 'sm')}</button>` : ''}</div>
+        ${canDel(m) ? `<button class="btn ghost sm" id="dDel" title="حذف المحضر">${ic('trash', 'sm')}</button>` : ''}</div>
       <div class="desk"><div class="paper" id="paper" contenteditable="false" spellcheck="false"><div class="empty">يحمّل المحضر…</div></div></div>`
       : `<div class="card empty">ما فيه محضر. سوِّ واحد جديد.</div>`}</div></div>`;
 }
 pMinutes.bind = async () => {
-  $('#newDoc').onclick = newDocModal;
+  const nd = $('#newDoc'); if (nd) nd.onclick = newDocModal;
   $$('[data-doc]').forEach(e => e.onclick = () => go('minutes', { id: e.dataset.doc }));
   const M = db.minutes || [], id = q.id && M.some(m => m.id === q.id) ? q.id : (M[0] || {}).id;
   if (!id) return;
@@ -85,7 +85,7 @@ pMinutes.bind = async () => {
   if (ED.html == null) {
     try {
       const [r, mm] = await Promise.all([store.get(docPath(id)), store.get('data/minutes.json')]);
-      if (mm.text) db.minutes = JSON.parse(mm.text);
+      if (mm.text) { db.minutes = JSON.parse(mm.text); project(); }
       ED.html = r.text ? clean(r.text) : '<h1>' + esc(docMeta().title || '') + '</h1><p><br></p>'; ED.sha = r.sha;
     } catch (e) { const p = $('#paper'); if (p) p.innerHTML = `<div class="empty">${esc(errMsg(e))}</div>`; return; }
     if (route !== 'minutes' || ED.id !== id || !$('#paper')) return;
@@ -97,7 +97,7 @@ function setupPaper() {
   const paper = $('#paper'), m = docMeta();
   paper.innerHTML = ED.html;
   const other = lockedByOther(m) && !ED.force;
-  paper.contentEditable = other ? 'false' : 'true';
+  paper.contentEditable = other || !canEdit() ? 'false' : 'true';
   $('#lockArea').innerHTML = other ? `<div class="lockbar">${ic('edit')} ${esc(m.lock.by)} يكتب في هالمحضر الحين (${esc(stamp(m.lock.at))}). تقدر تقرأ، والتعديل يفتح لما يخلص.<span style="flex:1"></span><button class="btn ghost sm" id="rl">${ic('refresh', 'sm')} تحديث</button>${isSuper() ? `<button class="btn sm" id="force">افتحه للتعديل على أي حال</button>` : ''}</div>` : '';
   $('#rb').style.opacity = other ? .45 : 1; $('#rb').style.pointerEvents = other ? 'none' : '';
   if (other) { $('#rl').onclick = () => { ED.html = null; render(); }; const f = $('#force'); if (f) f.onclick = () => { ED.force = true; render(); }; }
@@ -254,7 +254,7 @@ function newDocModal() {
     $('#sv').onclick = async () => {
       const t = $('#nt').value.trim(); if (!t) return; close();
       const id = await act(async () => {
-        const nid = nextId(db.minutes || [], 'M');
+        const nid = nextId(RAW.minutes || db.minutes || [], 'M');
         await store.put(docPath(nid), `<h1>${esc(t)}</h1><h2>اجتماع ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}</h2><ol><li><br></li></ol>`, undefined, `${me}: محضر جديد «${t}»`);
         await mutate('minutes', arr => { arr.push({ id: nid, title: t, createdBy: me, createdAt: nowStamp(), updatedBy: me, updatedAt: nowStamp(), lock: null }); }, `محضر جديد «${t}»`);
         return nid;
