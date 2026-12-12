@@ -243,8 +243,8 @@ function notes() {
       .forEach(d => add(true, 'orders', `<b>${esc(d.who)}</b> (${esc(d.type)}): ${esc(d.text.slice(0, 90))}`, d.createdAt, () => orderModal(d.id)));
     if (canEdit()) dueReviews().forEach(d => add(true, 'history', `تأجيل يبي مراجعة: «${esc(d.text.slice(0, 70))}» (${esc(d.who)}${d.reviewOn ? '، موعدها ' + esc(dShort(d.reviewOn)) : '، بدون موعد'})`, d.reviewOn || d.date, () => orderModal(d.id)));
   }
-  if (N.daily !== false && canEdit() && !(db.daily || []).some(r => r.member === me && r.date === today()) && new Date().getHours() >= 12)
-    add(true, 'edit', 'ما سجّلت إنجاز اليوم', today(), () => dailyModal());
+  if (N.daily !== false && canEdit() && !autoDone(me).length && !(db.daily || []).some(r => r.member === me && r.date === today()) && new Date().getHours() >= 16)
+    add(true, 'edit', 'إنجاز اليوم: الساعة 6 ينرسل لمديرك', today(), () => dailyModal());
   return out.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
 }
 function bellPop(anchor) {

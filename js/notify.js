@@ -10,7 +10,7 @@ function audioCtx() { try { NTF.ac = NTF.ac || new (window.AudioContext || windo
 function ding(kind = 'event') {
   if (!pref('chatSound')) return;
   const a = audioCtx(); if (!a) return;
-  const notes = kind === 'msg' ? [[880, 0], [1320, .09]] : kind === 'done' ? [[784, 0], [988, .1], [1319, .2]] : [[660, 0], [990, .12]];
+  const notes = kind === 'bell' ? [[1319, 0], [988, .28], [1319, .56], [988, .84], [1319, 1.12]] : kind === 'msg' ? [[880, 0], [1320, .09]] : kind === 'done' ? [[784, 0], [988, .1], [1319, .2]] : [[660, 0], [990, .12]];
   const g = a.createGain(); g.connect(a.destination); const t = a.currentTime, end = t + notes[notes.length - 1][1] + .32;
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.2, t + .02); g.gain.setValueAtTime(.2, end - .2); g.gain.exponentialRampToValueAtTime(.0001, end);
   notes.forEach(([f, at]) => { const o = a.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f, t + at); o.connect(g); o.start(t + at); o.stop(end); });
@@ -27,6 +27,7 @@ function openTarget(t) {
   if (t.chat !== undefined) return openChat(t.chat || undefined);
   if (t.task && db.tasks && db.tasks.some(x => x.id === t.task)) return taskModal(t.task);
   if (t.ord && db.decisions && db.decisions.some(x => x.id === t.ord)) return orderModal(t.ord);
+  if (t.daily) return dailyModal();
   if (t.route) go(t.route, t.q || {});
 }
 

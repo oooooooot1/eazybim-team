@@ -502,12 +502,14 @@ function pReports() {
   ${tab === 'perf' ? perfView() : tab === 'week' ? weekView() : dailyView()}`;
 }
 function dailyView() {
-  const d = q.d || today(), R = (db.daily || []).filter(r => r.date === d);
+  const d = q.d || today();
   return `<div class="card"><div class="ch">${ic('cal', 'ic')} ${esc(longDay(d))}<span class="sp"></span><button class="btn ghost sm" data-day="${addDays(d, -1)}">→ اليوم اللي قبل</button>${d < today() ? `<button class="btn ghost sm" data-day="${addDays(d, 1)}">اليوم اللي بعد ←</button>` : ''}<input type="date" id="dpick" value="${d}" style="width:auto"></div>
-    <div class="people">${db.members.map(m => { const r = R.find(x => x.member === m.name);
-      return `<div class="card pc" style="box-shadow:none;${r ? '' : 'background:#FAFBFD'}"><div class="top">${av(m.name, 44)}<div><div class="nm" style="font-size:15px">${esc(m.name)}</div><div class="muted" style="font-size:12px">${esc(m.role)}</div></div><span class="sp" style="flex:1"></span>${r ? '<span class="pill green">سجّل</span>' : '<span class="pill grey">ما سجّل</span>'}</div>
-        ${r ? `<div><b style="color:var(--green)">✓ خلّص:</b><div style="white-space:pre-wrap">${esc(r.did)}</div></div>${r.next ? `<div><b style="color:var(--blue)">← بكرة:</b><div style="white-space:pre-wrap">${esc(r.next)}</div></div>` : ''}${r.blockers ? `<div><b style="color:var(--red)">⚠ يعيقه:</b><div style="white-space:pre-wrap">${esc(r.blockers)}</div></div>` : ''}<div class="muted" style="font-size:11.5px">${esc(stamp(r.updatedAt || r.createdAt))}</div>` : `<div class="muted" style="font-size:13px">${(db.tasks || []).filter(t => t.owner === m.name && t.doneAt === d).length ? `خلّص ${(db.tasks || []).filter(t => t.owner === m.name && t.doneAt === d).length} مهمة في النظام` : '—'}</div>`}
-        ${m.name === me && d === today() ? `<button class="btn soft sm" data-my>${r ? 'عدّل إنجازي' : 'سجّل إنجازي'}</button>` : ''}</div>`; }).join('')}</div></div>`;
+    <div class="hint" style="margin:-4px 0 12px">المهام اللي تنقفل تنضاف لحالها. الساعة 4 العصر يرن جرس يذكّر كل واحد، والساعة 6 ينرسل إنجازه لمديره في المحادثات.</div>
+    <div class="people">${db.members.filter(m => m.access !== 'viewer').map(m => { const { A, r, lines } = dayReport(m.name, d);
+      return `<div class="card pc" style="box-shadow:none;${lines.length ? '' : 'background:#FAFBFD'}"><div class="top">${av(m.name, 44)}<div><div class="nm" style="font-size:15px">${esc(m.name)}</div><div class="muted" style="font-size:12px">${esc(m.role)}</div></div><span class="sp" style="flex:1"></span>${r.sentAt ? '<span class="pill green">انرسل للمدير</span>' : lines.length ? `<span class="pill">${A.length} مهمة</span>` : '<span class="pill grey">ما فيه إنجاز</span>'}</div>
+        ${lines.length ? `<div><b style="color:var(--green)">✓ خلّص:</b><div style="white-space:pre-wrap">${esc(lines.join('\n'))}</div></div>` : `<div class="muted" style="font-size:13px">ما قفل مهام ${d === today() ? 'اليوم لسه' : 'هاليوم'}</div>`}
+        ${r.next ? `<div><b style="color:var(--blue)">← بكرة:</b><div style="white-space:pre-wrap">${esc(r.next)}</div></div>` : ''}${r.blockers ? `<div><b style="color:var(--red)">⚠ يعيقه:</b><div style="white-space:pre-wrap">${esc(r.blockers)}</div></div>` : ''}
+        ${m.name === me && d === today() && canEdit() ? `<button class="btn soft sm" data-my>${r.did || r.next || r.blockers ? 'عدّل إضافاتي' : 'ضيف على إنجازي'}</button>` : ''}</div>`; }).join('')}</div></div>`;
 }
 function perfView() {
   const w = addDays(today(), -6), rows = db.members.map(m => { const T = (db.tasks || []).filter(t => t.owner === m.name);
@@ -545,20 +547,64 @@ pReports.bind = () => {
   const my = $('[data-my]'); if (my) my.onclick = () => dailyModal();
   const cw = $('#cpyW'); if (cw) cw.onclick = async () => { const t = weekText(); try { await navigator.clipboard.writeText(t); toast('انسخ الملخص'); } catch { modal(`<h2>الملخص</h2><textarea style="min-height:260px">${esc(t)}</textarea><div class="acts"><button class="btn ghost" id="cx">إغلاق</button></div>`, c => $('#cx').onclick = c); } };
 };
+/* إنجاز اليوم: المهام المقفولة تنضاف لحالها، والشخص يضيف اللي ما كان مهمة */
+const autoDone = (n, d = today()) => (RAW.tasks || db.tasks || []).filter(t => t.owner === n && t.doneAt === d && t.status === 'مكتملة');
+function dayReport(n, d = today()) {
+  const r = (RAW.daily || db.daily || []).find(x => x.member === n && x.date === d) || {}, A = autoDone(n, d), T = new Set(A.map(t => t.title.trim()));
+  const extra = (r.did || '').split('\n').map(x => x.replace(/^\s*[•✓\-]\s*/, '').trim()).filter(x => x && !T.has(x));
+  return { A, r, lines: [...A.map(t => '✓ ' + t.title), ...extra.map(x => '• ' + x)] };
+}
 function dailyModal() {
   if (!canEdit()) return;
-  const r = (db.daily || []).find(x => x.member === me && x.date === today()) || {};
-  const doneToday = (db.tasks || []).filter(t => t.owner === me && t.doneAt === today());
-  const F = [[{ k: 'did', l: 'وش خلّصت اليوم؟', t: 'area', req: 1, rows: 4, ph: 'كل سطر إنجاز…' }], [{ k: 'next', l: 'وش بتسوي بكرة؟', t: 'area', rows: 2 }], [{ k: 'blockers', l: 'شي يعيقك أو تحتاج فيه أحد؟', t: 'area', rows: 2 }]];
-  modal(`<h2>${ic('edit')} إنجاز اليوم · ${esc(longDay(today()))}</h2>${doneToday.length ? `<div class="steps" style="margin-top:0">خلّصت في النظام اليوم: ${doneToday.map(t => esc(t.title.slice(0, 60))).join('، ')}</div>` : ''}${form(F, r.did ? r : { did: doneToday.map(t => '• ' + t.title).join('\n') })}
+  const { A, r } = dayReport(me), T = new Set(A.map(t => t.title.trim()));
+  const extra = (r.did || '').split('\n').map(x => x.replace(/^\s*[•✓\-]\s*/, '').trim()).filter(x => x && !T.has(x)).join('\n');
+  const soon = sortTasks((db.tasks || []).filter(t => t.owner === me && isOpen(t))).slice(0, 3).map(t => '• ' + t.title).join('\n');
+  const F = [[{ k: 'did', l: 'شي ثاني خلّصته وما كان مهمة؟ (اختياري)', t: 'area', rows: 3, ph: 'مثلاً: اجتماع مع مكتب، مكالمة، ساعدت زميل…' }], [{ k: 'next', l: 'وش بتسوي بكرة؟', t: 'area', rows: 3 }], [{ k: 'blockers', l: 'شي يعيقك أو تحتاج فيه أحد؟', t: 'area', rows: 2 }]];
+  modal(`<h2>${ic('edit')} إنجاز اليوم · ${esc(longDay(today()))}</h2>
+    <div class="steps" style="margin-top:0"><b>${A.length ? `✓ خلّصت ${A.length} مهمة اليوم (تنضاف لحالها):` : 'لسه ما قفلت مهمة اليوم. أي مهمة تقفلها تنضاف هنا لحالها.'}</b>${A.length ? `<div style="margin-top:6px;white-space:pre-wrap">${esc(A.map(t => '✓ ' + t.title).join('\n'))}</div>` : ''}</div>
+    ${form(F, { did: extra, next: r.next != null ? r.next : soon, blockers: r.blockers || '' })}
+    <div class="hint">الساعة 6 المغرب ينرسل إنجازك لمديرك في المحادثات، حتى لو ما ضفت شي.</div>
     <div class="acts"><button class="btn" id="sv">حفظ</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
     $('#cx').onclick = close;
     $('#sv').onclick = async () => {
-      const o = readForm(F); if (!o.did) return toast('اكتب وش خلّصت', true); close();
-      await act(() => mutate('daily', arr => { let x = arr.find(a => a.member === me && a.date === today()); if (!x) { x = { id: nextId(arr, 'R', 4), member: me, date: today(), createdAt: nowStamp() }; arr.push(x); } Object.assign(x, o, { updatedAt: nowStamp(), updatedBy: me }); }, 'سجّل إنجاز اليوم'), 'انحفظ إنجازك');
+      const o = readForm(F); close();
+      await act(() => mutate('daily', arr => { let x = arr.find(a => a.member === me && a.date === today()); if (!x) { x = { id: nextId(arr, 'R', 4), member: me, date: today(), createdAt: nowStamp() }; arr.push(x); } Object.assign(x, o, { updatedAt: nowStamp(), updatedBy: me }); }, 'سجّل إنجاز اليوم'), 'انحفظ');
     };
   });
 }
+/* مدير كل شخص: الأخصائي لمدير فريقه، ومدير الفريق والإدارة للمدير العام */
+function managerOf(n) {
+  const m = memOf(n) || {}, all = rawM().filter(x => x.name !== n && x.access !== 'viewer');
+  const gm = all.filter(x => x.access === 'super' && scopeOf(x) === 'الإدارة'), gm1 = gm.filter(x => /مدير/.test(x.role || ''));
+  if (m.access === 'super' && scopeOf(m) === 'الإدارة' && /مدير/.test(m.role || '')) return null;
+  const general = (gm1.length ? gm1 : gm)[0] || null;
+  if (scopeOf(m) === 'الإدارة' || /مدير/.test(m.role || '')) return general;
+  return all.find(x => x.team === m.team && /مدير/.test(x.role || '')) || general;
+}
+function dayText(n) {
+  const { lines, r } = dayReport(n);
+  return [`📋 إنجاز اليوم · ${longDay(today())}`, lines.length ? lines.join('\n') : 'ما قفلت مهام في النظام اليوم.', r.next ? `\n← بكرة:\n${r.next}` : '', r.blockers ? `\n⚠ يعيقني:\n${r.blockers}` : ''].filter(Boolean).join('\n');
+}
+async function sendDayReport() {
+  const mg = managerOf(me); if (!mg) return;
+  const cur = (RAW.daily || db.daily || []).find(x => x.member === me && x.date === today()); if (cur && cur.sentAt) return;
+  await mutate('daily', arr => { let x = arr.find(a => a.member === me && a.date === today()); if (!x) { x = { id: nextId(arr, 'R', 4), member: me, date: today(), createdAt: nowStamp() }; arr.push(x); } x.sentAt = nowStamp(); x.sentTo = mg.name; }, `أرسل إنجاز اليوم لـ ${mg.name}`);
+  post(dmId(meM().id, mg.id), { id: newId(), by: me, at: nowStamp(), text: dayText(me).slice(0, 4000), pending: true });
+}
+/* الجرس الساعة 4 العصر، والإرسال الساعة 6، وملخص للمدير */
+function dayTick() {
+  try {
+    if (!me || !db.members || !canEdit() || !memOf(me)) return;
+    const h = new Date().getHours(), k = `ez_day_${me}_${today()}`, st = JSON.parse(localStorage.getItem(k) || '{}'), save = () => localStorage.setItem(k, JSON.stringify(st));
+    if (h >= 16 && h < 18 && !st.bell) { st.bell = 1; save(); notify({ title: '🔔 إنجاز اليوم', body: `خلّصت ${autoDone(me).length} مهمة اليوم. ضيف أي شي ثاني ووش بتسوي بكرة قبل الساعة 6`, icon: '🔔', sound: 'bell', tag: 'day-bell', target: { daily: 1 } }); }
+    if (h >= 18 && !st.sent) { st.sent = 1; save(); sendDayReport().catch(() => { st.sent = 0; save(); }); }
+    if (h >= 18 && isLead() && !st.sum) {
+      const L = db.members.filter(m => m.name !== me && m.access !== 'viewer' && (isSuper() || managerOf(m.name) && managerOf(m.name).name === me));
+      if (L.length) { st.sum = 1; save(); notify({ title: '📋 إنجازات اليوم', body: L.map(m => `${m.name}: ${autoDone(m.name).length}`).join(' · '), icon: '📋', sound: 'done', tag: 'day-sum', target: { route: 'reports', q: { tab: 'daily' } } }); }
+    }
+  } catch (e) { }
+}
+setInterval(dayTick, 60000); setTimeout(dayTick, 8000);
 
 /* ---------- خطة الإطلاق ---------- */
 const LSTAT = ['لم تبدأ', 'قيد التنفيذ', 'بانتظار رد', 'مكتملة'];
