@@ -142,10 +142,10 @@ function tcol(lbl, mem, team, lim = 5) {
     ${open.length > lim ? `<a class="more" data-go="${link}">عرض الكل (${open.length}) ${ic('chl', 'sm')}</a>` : ''}</div>`;
 }
 function tcard(t, showOwner) {
-  const ed = canTouch(t), ts = tState(t), dd = t.due ? `<span class="${ts === 'late' ? 'late' : ''}">${ts === 'late' ? 'متأخرة · ' : ''}${esc(dShort(t.due))}</span>` : '';
+  const ed = canEdit() && t.owner === me, ts = tState(t), dd = t.due ? `<span class="${ts === 'late' ? 'late' : ''}">${ts === 'late' ? 'متأخرة · ' : ''}${esc(dShort(t.due))}</span>` : '';
   const tags = [t.section, t.kind].filter(Boolean).slice(0, 1).map(x => `<span class="tag">${esc(x)}</span>`).join('');
   return `<div class="tcard ${ts === 'late' ? 'is-late' : ''}" data-task="${t.id}">
-    <button class="cyc ${CYCLS[t.status] || ''}" ${ed ? `data-cyc="${t.id}" title="اضغط عشان تغيّر الحالة"` : 'disabled'}>${esc(CYL[t.status] || t.status)}</button>
+    <button class="cyc ${CYCLS[t.status] || ''}" ${ed ? `data-cyc="${t.id}" title="اضغط عشان تغيّر الحالة"` : `disabled title="${t.owner ? 'الحالة يغيّرها ' + esc(t.owner) + ' بس' : 'بدون مسؤول'}"`}>${esc(CYL[t.status] || t.status)}</button>
     <div class="tb"><div class="tt">${esc(t.title)}</div><div class="tm">${tags}${dd}${showOwner && t.owner ? `<span>${esc(t.owner)}</span>` : ''}${priRank(t.priority) <= 1 ? `<span style="color:${priOf(t.priority).color}">${esc(t.priority)}</span>` : ''}</div></div>
     ${ed ? `<span class="pen" title="تعديل">${ic('edit', 'sm')}</span>` : ''}</div>`;
 }
@@ -356,6 +356,7 @@ async function saveTask(id, o, cm) {
 }
 async function quickStatus(id, status) {
   const t = db.tasks.find(x => x.id === id); if (!t || t.status === status) return;
+  if (status === 'مكتملة' && t.owner !== me) return toast(`المهمة يقفلها ${t.owner || 'صاحبها'} بس`, true);
   if (status === 'مكتملة' && (S().rules || {}).noteToClose && !t.result) { toast('اكتب وش انسلّم وبعدين اضغط «خلصت»'); render.keep = true; render(); return taskModal(id); }
   const prev = t.status;
   try { const o = checkTask({ ...t, status }, t); const r = await act(async () => { await saveTask(id, { status: o.status, due: o.due }); return true; }, status === 'مكتملة' ? '' : 'انحفظ');
@@ -387,7 +388,7 @@ function taskModal(id, preset = {}) {
   ];
   const FA = [...F, ...F2];
   let cl = JSON.parse(JSON.stringify(v.checklist || []));
-  const open = t && !isClosed(t) && !ro, ext = [[1, 'يوم'], [2, 'يومين'], [3, '3 أيام'], [7, 'أسبوع']];
+  const open = t && !isClosed(t) && !ro && t.owner === me, ext = [[1, 'يوم'], [2, 'يومين'], [3, '3 أيام'], [7, 'أسبوع']];
   modal(`<h2>${ic('tasks')} ${t ? 'المهمة' : 'مهمة جديدة'} ${t ? stPill(t.status) : ''}${t && tState(t) === 'late' ? '<span class="pill red">متأخرة</span>' : ''}${ro && t ? '<span class="pill grey">للعرض بس</span>' : ''}</h2>
     <div class="${ro ? 'ro' : ''}">${form(F, v)}
     <details class="fmore" ${v.type || v.phase || v.beforeLaunch ? 'open' : ''}><summary>التصنيف والمرحلة</summary>${form(F2, v)}</details>
@@ -408,6 +409,7 @@ function taskModal(id, preset = {}) {
     drawCl();
     const sync = () => { const s = $('#f_status').value; $('#w_reviewOn').style.display = s === 'مؤجلة' ? '' : 'none'; $('#w_result').style.display = (s === 'مكتملة' || v.result || $('#w_result').dataset.show) ? '' : 'none'; };
     $('#f_status').onchange = sync; sync();
+    if (t && t.owner !== me) { const fs = $('#f_status'); fs.disabled = true; fs.title = 'الحالة يغيّرها صاحب المهمة بس'; }
     if (!sup) { const o = $('#f_owner'), cur = (t && t.owner) || v.owner || me, L = [...new Set([...(isLead() ? mates() : [me]), cur])]; o.innerHTML = opts(L, cur, false); if (L.length < 2 || ro) o.disabled = true; }
     if (ro) { $$('#modal input,#modal select,#modal textarea').forEach(e => { if (!e.closest('#cmT')) e.disabled = true; }); }
     $('#cx').onclick = close;
