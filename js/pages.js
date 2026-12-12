@@ -765,7 +765,7 @@ const sw = (path, on, dis) => `<label class="switch"><input type="checkbox" data
 const listEd = (key, title, icon, desc) => `<div class="card sc"><h3>${ic(icon, 'sm')} ${title}</h3><div class="d">${desc}</div><div class="chips">${(SD[key] || []).map((x, i) => `<span class="pill grey" style="font-size:13px;padding:4px 10px">${esc(x)} <a data-rm="${key}:${i}" title="شيل" style="color:inherit">${ic('x', 'sm')}</a></span>`).join('')}</div><div style="display:flex;gap:6px"><input data-addv="${key}" placeholder="أضف…"><button class="btn soft sm" data-add="${key}">${ic('plus', 'sm')}</button></div></div>`;
 function sGeneral() {
   return `<div class="sgrid">${listEd('teams', 'الفرق', 'team', 'كل فريق يشتغل على لوحة مهام وحدة ويشوفون مهام بعض (التقني مع التقني، والتسويق مع التسويق). السوبر أدمن يشوف الكل')}
-    <div class="card sc"><h3>${ic('launch', 'sm')} موعد الإطلاق</h3><div class="d">يطلع على الخطة الزمنية في لوحة التحكم</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="date" id="ldD" value="${esc(S().launchDate || '2026-12-20')}" style="width:auto"><label style="display:flex;gap:6px;align-items:center;font-weight:700;font-size:13px;cursor:pointer"><input type="checkbox" id="ldC" style="width:auto" ${S().launchConfirmed ? 'checked' : ''}> مؤكد رسميًا</label><button class="btn sm" id="ldS">${ic('save', 'sm')} حفظ</button></div></div>
+    
     <div class="card sc"><h3>${ic('layers', 'sm')} الأقسام والتصنيفات</h3><div class="d">ما تحتاج تضيفها من هنا: اكتب القسم الجديد وقت إضافة المهمة، أو اختر «＋ إضافة جديد…» من أي قائمة، وتنحفظ للكل</div></div></div>`;
 }
 function sTasks() {
@@ -800,7 +800,6 @@ function sBackup() {
     <div class="card sc"><h3>${ic('history', 'sm')} نسخ تلقائية</h3><div class="d">GitHub يحفظ كل نسخة من كل ملف مع اسم اللي عدّل ووقته. أي شي ينحذف بالغلط يرجع من هناك.</div><a class="btn ghost sm" target="_blank" rel="noopener" href="https://github.com/${CFG.owner}/${CFG.repo}/commits/${CFG.branch}">افتح السجل في GitHub</a></div></div>`;
 }
 pSettings.bind = () => {
-  { const ls = $("#ldS"); if (ls) ls.onclick = () => { const d = $("#ldD").value, c = $("#ldC").checked; if (!d) return toast("اختر التاريخ", true); act(() => mutate("settings", st => { st.launchDate = d; st.launchConfirmed = c; }, `غيّر موعد الإطلاق إلى ${d}`), `موعد الإطلاق صار ${dShort(d)}`); }; }
   $$('[data-st]').forEach(b => b.onclick = () => setQ({ tab: b.dataset.st }));
   const re = () => { render.keep = true; render(); };
   const setPath = (p, v) => { const k = p.split('.'); let o = SD; while (k.length > 1) { const a = k.shift(); o = o[a] = o[a] || {}; } o[k[0]] = v; };
