@@ -104,10 +104,10 @@ function pHome() {
   const BRD = [['التسويق', 'التسويق', 'مدير التسويق', 'أخصائي التسويق'], ['التقني', 'التقنية', 'مدير التقنية', 'أخصائي البرمجة']].filter(([tm]) => seeAll() || myScope() === tm);
   return `<div class="dash2 ${BRD.length === 1 ? 'solo' : ''}">
     <div class="a-kpi">
-      ${st('blue', BIG.layers, 'إجمالي المهام', T.length)}
-      ${st('green', BIG.check, 'مكتملة', done)}
-      ${st('teal', BIG.clock, 'قيد التنفيذ', prog)}
-      ${st('red', BIG.bang, 'المتأخرة', late, canEdit() ? `data-go="tasks?tab=late${isSuper() ? '&who=all' : ''}" style="cursor:pointer"` : '')}
+      ${st('blue', img3d(1), 'إجمالي المهام', T.length)}
+      ${st('green', img3d(2), 'مكتملة', done)}
+      ${st('teal', img3d(3), 'قيد التنفيذ', prog)}
+      ${st('red', img3d(4), 'المتأخرة', late, canEdit() ? `data-go="tasks?tab=late${isSuper() ? '&who=all' : ''}" style="cursor:pointer"` : '')}
     </div>
     <div class="card a-prog">
       <div class="ph2"><div class="h">${ic('reports', 'ic')} ${seeAll() ? 'تقدّم المشروع العام' : `تقدّم فريق ${myScope() === 'التقني' ? 'التقنية' : esc(myScope())}`}</div><span class="pc">%${pct}</span></div>
@@ -129,7 +129,7 @@ function teamBoard(team, title, mgrL, spL, full) {
   const M = (db.members || []).filter(m => m.team === team);
   let mg = M.filter(m => /مدير/.test(m.role || '')); if (!mg.length) mg = M.filter(m => m.access === 'super').slice(0, 1);
   const sp = M.filter(m => !mg.includes(m)), un = (db.tasks || []).filter(t => !t.owner && t.team === team && isOpen(t));
-  return `<div class="card tboard"><div class="tbh"><div class="h">${ic('team', 'ic')} ${esc(title)}</div></div>
+  return `<div class="card tboard"><div class="tbh"><div class="h">${img3d(team === 'التسويق' ? 5 : team === 'التقني' ? 6 : 1, 'tbi')} ${esc(title)}</div></div>
     <div class="tcols">${tcol(mgrL, mg, team, full ? Infinity : 5)}${tcol(spL, sp, team, full ? Infinity : 5)}</div>${full && un.length ? `<div class="unbox"><div class="tch"><b>بدون مسؤول في الفريق</b><span class="cnt">${un.length}</span></div><div class="tsub">وزّعها: افتح المهمة واختر لمين</div><div class="tlist ungrid">${sortTasks(un).map(t => tcard(t)).join('')}</div></div>` : ''}</div>`;
 }
 function tcol(lbl, mem, team, lim = 5) {

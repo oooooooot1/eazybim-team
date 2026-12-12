@@ -96,7 +96,7 @@ function shell(body) {
     </div>
     <div class="page">${body}</div></main></div>`;
 }
-const ph = (icon, title, sub, actions = '') => `<div class="ph"><div class="ic">${ic(icon, 'lg')}</div><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><span class="sp"></span>${actions}</div>`;
+const ph = (icon, title, sub, actions = '') => `<div class="ph"><div class="ic">${PH3D[icon] ? img3d(PH3D[icon]) : ic(icon, 'lg')}</div><div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><span class="sp"></span>${actions}</div>`;
 const app = html => { $('#app').innerHTML = html; };
 
 /* زر العين: يظهر ويخفي أي خانة كلمة مرور في النظام */
@@ -130,7 +130,7 @@ function render() {
   track('فتح صفحة: ' + ((NAV.find(n => n[0] === route) || [, 'حسابي'])[1]));
   app(shell(PAGES()[route]()));
   bindShell(); (PAGES()[route].bind || (() => { }))();
-  bindCommon(document);
+  bindCommon(document); fxAfterRender();
   if (render.keep) { window.scrollTo(0, y); render.keep = false; }
 }
 function bindShell() {
@@ -278,7 +278,7 @@ function searchPop(inp) {
 /* ---------- الدخول والتجهيز والحسابات ---------- */
 const LOGO = `<img class="lg" src="assets/logo.png" alt="eazyBIM">`;
 function loginView(err, info) {
-  app(`<div class="login"><div class="box">${LOGO}
+  app(`<div class="login">${FLOAT3D}<div class="box">${LOGO}
     <div class="card"><h2>تسجيل الدخول</h2><div class="muted" style="margin:-8px 0 14px;font-size:13px">نظام إدارة فريق eazyBIM الداخلي</div>
       ${info ? `<div class="pill green" style="margin-bottom:10px">${esc(info)}</div>` : ''}
       <div class="field"><label class="l">اسم المستخدم</label><input id="lu" autocomplete="username" autocapitalize="none"></div>
