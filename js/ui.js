@@ -236,6 +236,9 @@ function notes() {
   const add = (fresh, icon, text, at, open) => out.push({ fresh, icon, text, at, open });
   if (N.assigned !== false) (db.tasks || []).filter(t => t.owner === me && isOpen(t) && t.updatedBy && t.updatedBy !== me && (t.updatedAt || '') > seen)
     .forEach(t => add(true, 'tasks', `<b>${esc(t.updatedBy)}</b> حدّث مهمة لك: ${esc(t.title)}`, t.updatedAt, () => taskModal(t.id)));
+  // إنجازات خلصت وأنت مو موجود: تبقى في الجرس لين تشوفها
+  (db.tasks || []).filter(t => t.status === 'مكتملة' && (t.updatedAt || t.doneAt || '') > seen && (t.updatedBy || t.owner) !== me && watchDone(t) && dayDiff(today(), String(t.updatedAt || t.doneAt).slice(0, 10)) <= 7)
+    .forEach(t => add(true, 'check', `✅ <b>${esc(t.owner)}</b> خلّص مهمته: ${esc(t.title)}`, t.updatedAt || t.doneAt, () => taskModal(t.id)));
   if (N.late !== false) myOpen().filter(t => tState(t) === 'late').forEach(t => add(true, 'alert', `مهمتك متأخرة: ${esc(t.title)} (موعدها ${esc(dShort(t.due))})`, t.due, () => taskModal(t.id)));
   if (N.mention !== false) (db.tasks || []).forEach(t => (t.comments || []).filter(c => c.by !== me && (c.text || '').includes('@' + me) && (c.at || '') > seen)
     .forEach(c => add(true, 'msg', `<b>${esc(c.by)}</b> ذكرك في «${esc(t.title)}»: ${esc(c.text.slice(0, 80))}`, c.at, () => taskModal(t.id))));
