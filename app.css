@@ -712,3 +712,7 @@ body.docbig .desk{padding:20px 12px 40px}
 .dash2.solo{grid-template-areas:"kpi kpi prog prog" "mkt mkt mkt mkt" "orders gantt gantt gantt"}
 @media (max-width:1500px){.dash2.solo{grid-template-areas:"kpi kpi" "prog prog" "mkt mkt" "gantt gantt" "orders orders"}}
 @media (max-width:760px){.dash2.solo{grid-template-areas:"kpi" "prog" "mkt" "orders" "gantt"}}
+
+/* v22: أرشيف المهام وزر التراجع */
+.arch{margin-top:16px}.arch .tt{max-width:min(640px,45vw)}
+.toast .tundo{margin-inline-start:10px;background:#fff;color:var(--blue);border:0;border-radius:8px;padding:3px 12px;font-weight:800;cursor:pointer;font-family:inherit}

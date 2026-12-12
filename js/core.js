@@ -38,6 +38,9 @@ function stamp(s) {
   return `${nice(iso(d))} · ${hh}:${m} ${ap}`;
 }
 function nextId(arr, p, w = 3) { const m = arr.reduce((a, x) => Math.max(a, +(String(x.id || '').split('-')[1] || 0)), 0); return `${p}-${String(m + 1).padStart(w, '0')}`; }
+/* تنبيه فيه زر «تراجع» (6 ثواني) */
+function toastUndo(msg, fn) { const t = $('#toast'); t.innerHTML = `${esc(msg)} <button class="tundo">تراجع</button>`; t.className = 'toast'; t.hidden = false; clearTimeout(toast.h);
+  t.querySelector('.tundo').onclick = () => { t.hidden = true; fn(); }; toast.h = setTimeout(() => t.hidden = true, 6500); }
 function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, err ? 6000 : 2300); }
 const PALETTE = ['#1565D8', '#0E9F8E', '#7C3AED', '#C2410C', '#0369A1', '#BE185D', '#4D7C0F', '#B45309'];
 function color(n) { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; }

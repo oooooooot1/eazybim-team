@@ -139,7 +139,7 @@ function tcol(lbl, mem, team, lim = 5) {
   return `<div class="tcol"><div class="tch"><b>${esc(lbl)}</b><span class="cnt" title="المكتملة من الكل">${dn} / ${all.length}</span></div>
     <div class="tsub">${N.length ? N.map(esc).join('، ') : 'ما فيه أحد بهالدور'}</div>
     <div class="tlist">${sh.length ? sh.map(t => tcard(t, N.length > 1)).join('') : '<div class="tempty">ما عليه مهام مفتوحة</div>'}</div>
-    ${open.length > lim ? `<a class="more" data-go="${link}">عرض الكل (${open.length}) ${ic('chl', 'sm')}</a>` : ''}${lim === Infinity ? doneBox(all) : ''}</div>`;
+    ${open.length > lim ? `<a class="more" data-go="${link}">عرض الكل (${open.length}) ${ic('chl', 'sm')}</a>` : ''}</div>`;
 }
 function tcard(t, showOwner) {
   const ed = canTouch(t), ts = tState(t), dd = t.due ? `<span class="${ts === 'late' ? 'late' : ''}">${ts === 'late' ? 'متأخرة · ' : ''}${esc(dShort(t.due))}</span>` : '';
@@ -157,6 +157,27 @@ const TEAMPG = {
   mkt: ['التسويق', 'التسويق', 'mega', 'مدير التسويق', 'أخصائي التسويق', 'السكربتات، المحتوى، الجدولة، الحملات، والوجه الإعلامي'],
   tech: ['التقني', 'التقنية', 'code', 'مدير التقنية', 'أخصائي البرمجة', 'التطوير، الإصلاحات، التحسينات، والاختبار'],
 };
+/* أرشيف المهام: كل مهام الفريق من البداية (المفتوحة والمكتملة والملغاة)، وأي مهمة مقفولة ترجع بضغطة */
+const ATABS = { all: ['الكل', () => true], open: ['المفتوحة', isOpen], done: ['المكتملة', t => t.status === 'مكتملة'], cancel: ['الملغاة والمقترحة', t => t.status === 'ملغاة' || t.status === 'مقترحة'] };
+function archive(team) {
+  const all = (db.tasks || []).filter(t => teamOf(t.owner) === team || (!t.owner && t.team === team));
+  const tab = ATABS[q.at] ? q.at : 'all', s = (q.aq || '').toLowerCase(), lim = +q.an || 30;
+  const act_ = t => t.doneAt || (t.updatedAt || t.createdAt || '').slice(0, 10);
+  const L = all.filter(ATABS[tab][1]).filter(t => (!q.ao || t.owner === q.ao) && (!s || (t.title + ' ' + (t.details || '') + ' ' + (t.owner || '') + ' ' + t.id).toLowerCase().includes(s))).sort((a, b) => act_(b).localeCompare(act_(a)) || String(b.id).localeCompare(String(a.id)));
+  const own = [...new Set(all.map(t => t.owner).filter(Boolean))];
+  return `<div class="card arch" id="arch"><div class="ch">${ic('history', 'ic')} أرشيف المهام <span class="muted" style="font-weight:700;font-size:13px">كل مهام الفريق من البداية (${all.length})</span></div>
+    <div class="tabs">${Object.entries(ATABS).map(([k, [l, f]]) => `<button data-at="${k}" class="${tab === k ? 'on' : ''}">${l}<span class="c">${all.filter(f).length}</span></button>`).join('')}</div>
+    <div class="chips"><input type="search" id="aq" placeholder="ابحث في الأرشيف…" value="${esc(q.aq || '')}">${own.length > 1 ? `<select id="ao" style="width:auto"><option value="">كل الأشخاص</option>${own.map(n => `<option ${q.ao === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}<span style="flex:1"></span><span class="muted" style="font-size:12.5px">${L.length} مهمة</span></div>
+    ${L.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th>المهمة</th><th>المسؤول</th><th>الحالة</th><th>التاريخ</th><th></th></tr></thead><tbody>${L.slice(0, lim).map(t => `<tr class="rw" data-task="${t.id}"><td><div class="tt" style="font-weight:700">${esc(t.title)}</div><div class="muted" style="font-size:11.5px">${esc(t.id)}${t.doneAt ? ' · خلصت ' + esc(dShort(t.doneAt)) : ''}</div></td><td>${ownerCell(t.owner)}</td><td>${stPill(t.status)}</td><td style="white-space:nowrap">${esc(dShort(act_(t)))}</td><td>${isClosed(t) && canTouch(t) ? `<button class="btn ghost sm" data-reo="${t.id}">${ic('refresh', 'sm')} رجّعها</button>` : ''}</td></tr>`).join('')}</tbody></table></div>${L.length > lim ? `<button class="btn ghost fullb" id="amore">عرض ${Math.min(30, L.length - lim)} زيادة (باقي ${L.length - lim})</button>` : ''}` : '<div class="empty">ما فيه مهام هنا</div>'}</div>`;
+}
+function bindArchive() {
+  const keep = p => { const y = scrollY; setQ(p); requestAnimationFrame(() => scrollTo(0, y)); };
+  $$('[data-at]').forEach(b => b.onclick = () => keep({ at: b.dataset.at, an: '' }));
+  const ao = $('#ao'); if (ao) ao.onchange = () => keep({ ao: ao.value, an: '' });
+  const m = $('#amore'); if (m) m.onclick = () => keep({ an: (+q.an || 30) + 30 });
+  const aq = $('#aq'); if (aq) { let h; aq.oninput = () => { clearTimeout(h); h = setTimeout(() => { bindArchive.focus = true; keep({ aq: aq.value, an: '' }); }, 280); }; if (bindArchive.focus) { aq.focus(); aq.setSelectionRange(aq.value.length, aq.value.length); bindArchive.focus = false; } }
+  $$('[data-reo]').forEach(b => b.onclick = ev => { ev.stopPropagation(); quickStatus(b.dataset.reo, 'قيد التنفيذ'); });
+}
 function teamPage(k) {
   const [team, title, icon, a, b, sub] = TEAMPG[k];
   const T = (db.tasks || []).filter(t => (teamOf(t.owner) === team || (!t.owner && t.team === team)) && t.status !== 'ملغاة' && t.status !== 'مقترحة');
@@ -167,10 +188,11 @@ function teamPage(k) {
   return `${ph(icon, 'فريق ' + title, sub)}
     <div class="tkpis">${k4('المفتوحة', op.length, '')}${k4('قيد التنفيذ', op.filter(t => t.status === 'قيد التنفيذ').length, 'teal')}${k4('المتأخرة', late, late ? 'red' : '')}${k4('المكتملة', dn, 'green')}<div class="tk wide"><small>إنجاز الفريق</small><div class="bar"><i style="width:${pc}%"></i></div><b>%${pc}</b></div></div>
     ${canAdd ? `<div class="card tqa">${qaBox(OL)}</div>` : ''}
-    <div class="tpage">${teamBoard(team, title, a, b, true)}</div>`;
+    <div class="tpage">${teamBoard(team, title, a, b, true)}</div>
+    ${archive(team)}`;
 }
 const pMkt = () => teamPage('mkt'), pTech = () => teamPage('tech');
-pMkt.bind = pTech.bind = () => { pHome.bind(); bindQA(); };
+pMkt.bind = pTech.bind = () => { pHome.bind(); bindQA(); bindArchive(); };
 Object.assign(IC, {
   mega: '<path d="M3.5 20.5h17"/><path d="M5 16.5l4.5-5 3.5 3 6-7"/><path d="M15 7.5h4v4"/>',
   code: '<path d="m8.5 7-5 5 5 5"/><path d="m15.5 7 5 5-5 5"/><path d="m13.5 4.5-3 15"/>',
@@ -335,7 +357,9 @@ async function saveTask(id, o, cm) {
 async function quickStatus(id, status) {
   const t = db.tasks.find(x => x.id === id); if (!t || t.status === status) return;
   if (status === 'مكتملة' && (S().rules || {}).noteToClose && !t.result) { toast('اكتب وش انسلّم وبعدين اضغط «خلصت»'); render.keep = true; render(); return taskModal(id); }
-  try { const o = checkTask({ ...t, status }, t); await act(() => saveTask(id, { status: o.status, due: o.due }), 'انحفظ'); }
+  const prev = t.status;
+  try { const o = checkTask({ ...t, status }, t); const r = await act(async () => { await saveTask(id, { status: o.status, due: o.due }); return true; }, status === 'مكتملة' ? '' : 'انحفظ');
+    if (status === 'مكتملة' && r !== undefined) toastUndo('✓ خلصت المهمة، وانتقلت لأرشيف المهام', () => quickStatus(id, prev)); }
   catch (e) { toast(e.message, true); taskModal(id, { status }); }
 }
 const quickDone = id => { const t = db.tasks.find(x => x.id === id); quickStatus(id, t.status === 'مكتملة' ? 'قيد التنفيذ' : 'مكتملة'); };

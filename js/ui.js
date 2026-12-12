@@ -140,7 +140,7 @@ function bindShell() {
   const gs = $('#gs'); if (gs) { gs.oninput = () => searchPop(gs); gs.onfocus = () => gs.value && searchPop(gs); }
 }
 function bindCommon(root) {
-  $$('[data-task]', root).forEach(e => e.onclick = ev => { if (ev.target.closest('[data-done],[data-cyc],select')) return; ev.stopPropagation(); taskModal(e.dataset.task); });
+  $$('[data-task]', root).forEach(e => e.onclick = ev => { if (ev.target.closest('[data-done],[data-cyc],[data-reo],select')) return; ev.stopPropagation(); taskModal(e.dataset.task); });
   $$('[data-ord]', root).forEach(e => e.onclick = ev => { ev.stopPropagation(); orderModal(e.dataset.ord); });
   $$('[data-go]', root).forEach(e => e.onclick = ev => { ev.preventDefault(); const [r, p] = e.dataset.go.split('?'); go(r, Object.fromEntries(new URLSearchParams(p || ''))); });
   $$('[data-done]', root).forEach(e => e.onclick = ev => { ev.stopPropagation(); quickDone(e.dataset.done); });
