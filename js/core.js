@@ -206,6 +206,8 @@ const fileAud = x => x.team && x.team !== 'الكل' ? x.team : (scopeOf(memOf(x
 const canWriteItem = x => !!x && (isSuper() || (isLead() && (x.createdBy === me || audOf(x) === myScope())));
 /* كل فريق يشوف بياناته بس: التسويق ما يشوف شي عن التقنية والعكس. الإدارة والمشاهد يشوفون الكل */
 function scopeFilter(f, d) {
+  // عضو مخفي (المدير العام): ما يطلع لأحد غير نفسه، لا في الفريق ولا القوائم ولا المحادثات
+  if (f === 'members' && Array.isArray(d)) d = d.filter(m => !m.hidden || m.name === me);
   if (!me || !Array.isArray(d) || !memOf(me) || seeAll()) return d;
   const my = myScope(), sc = n => scopeOf(memOf(n)), tm = n => (memOf(n) || {}).team || '';
   const mine = x => [x.owner, x.assignee, x.createdBy, x.member, x.requestedBy].includes(me);

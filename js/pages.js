@@ -182,7 +182,7 @@ function teamPage(k) {
   const [team, title, icon, a, b, sub] = TEAMPG[k];
   const T = (db.tasks || []).filter(t => (teamOf(t.owner) === team || (!t.owner && t.team === team)) && t.status !== 'ملغاة' && t.status !== 'مقترحة');
   const op = T.filter(isOpen), late = op.filter(t => tState(t) === 'late').length, dn = T.filter(t => t.status === 'مكتملة').length, pc = T.length ? Math.round(dn / T.length * 100) : 0;
-  const TM = (db.members || []).filter(m => m.team === team).map(m => m.name).sort((x, y) => (y === me) - (x === me)), OL = isSuper() || isLead() ? TM : [me], canAdd = canEdit() && TM.length && (isSuper() || (myScope() === team && TM.includes(me)));
+  const TM = (db.members || []).filter(m => m.team === team).map(m => m.name).sort((x, y) => (y === me) - (x === me)), OL = isSuper() ? [...TM, ...(db.members || []).filter(m => m.team !== team && m.access !== 'viewer').map(m => m.name)] : isLead() ? TM : [me], canAdd = canEdit() && TM.length && (isSuper() || (myScope() === team && TM.includes(me)));
   if (canAdd && !OL.includes(QA.owner || me)) QA.owner = OL[0];
   const k4 = (l, n, c) => `<div class="tk ${c}"><small>${l}</small><b>${n}</b></div>`;
   return `${ph(icon, 'فريق ' + title, sub)}
