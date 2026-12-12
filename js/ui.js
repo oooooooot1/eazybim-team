@@ -267,7 +267,7 @@ function searchPop(inp) {
   (db.minutes || []).filter(m => has(m.title)).forEach(m => R.push([ic('minutes'), esc(m.title), () => go('minutes', { id: m.id })]));
   (db.minutes || []).length && R.push([ic('search'), `ابحث عن «${esc(s)}» داخل المحاضر`, () => go('minutes', { id: (db.minutes[0] || {}).id, find: s })]);
   (db.files || []).filter(f => has(f.name) || has(f.note)).slice(0, 5).forEach(f => R.push([ic('files'), esc(f.name), () => go('files', { s })]));
-  (db.members || []).filter(m => has(m.name) || has(m.role)).forEach(m => R.push([ic('user'), `${esc(m.name)} <span class="muted">· ${esc(m.role)}</span>`, () => go('tasks', { tab: 'all', owner: m.name })]));
+  (db.members || []).filter(m => has(m.name) || has(m.role)).forEach(m => R.push([ic('user'), `${esc(m.name)} <span class="muted">· ${esc(m.role)}</span>`, () => canProfile(m.name) ? go('member', { n: m.name }) : go('team')]));
   const p = popOver(inp, `<h4>نتائج «${esc(s)}»</h4>${R.length ? R.map((r, i) => `<div class="pi" data-r="${i}">${r[0]}<div style="font-size:13px">${r[1]}</div></div>`).join('') : '<div class="empty">ما لقيت شي</div>'}`, p => {
     $$('[data-r]', p).forEach(e => e.onclick = () => { closePop(); inp.value = ''; R[+e.dataset.r][2](); });
   });
