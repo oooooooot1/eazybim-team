@@ -5,11 +5,11 @@ const NAV = [
   ['home', 'لوحة التحكم', 'home', 'v'],
   ['mkt', 'التسويق', 'mega', 'v'],
   ['tech', 'التقنية', 'code', 'v'],
-  ['tasks', 'المهام والأولويات', 'tasks', 'a'],
+  ['tasks', 'المهام والأولويات', 'tasks', 'a', 'hide'],
   ['orders', 'سجل الأوامر والقرارات', 'orders', 'a'],
   ['reports', 'التقارير والمتابعة', 'reports', 'a'],
   ['minutes', 'الاجتماعات والمحاضر', 'minutes', 'a'],
-  ['launch', 'خطة الإطلاق', 'launch', 'a'],
+  ['launch', 'خطة الإطلاق', 'launch', 'a', 'hide'],
   ['team', 'الفريق والصلاحيات', 'team', 'a'],
   ['files', 'الملفات والمستندات', 'files', 'a'],
   ['settings', 'الإعدادات', 'settings', 's'],
@@ -74,7 +74,7 @@ function activeToday(name) {
 /* ---------- الهيكل ---------- */
 function shell(body) {
   const badge = { tasks: lateTasks().length, orders: dueReviews().length };
-  const nav = NAV.filter(n => allowed(n[0])).map(([k, l, i]) => `<a href="#/${k}" class="${route === k ? 'on' : ''}">${ic(i)}<span>${l}</span>${badge[k] ? `<span class="cnt">${badge[k]}</span>` : ''}</a>`).join('');
+  const nav = NAV.filter(n => allowed(n[0]) && !n[4]).map(([k, l, i]) => `<a href="#/${k}" class="${route === k ? 'on' : ''}">${ic(i)}<span>${l}</span>${badge[k] ? `<span class="cnt">${badge[k]}</span>` : ''}</a>`).join('');
   const n = notes(), nn = n.filter(x => x.fresh).length;
   return `<div class="shell"><aside class="side" id="side">
     <a class="logo" href="#/home"><img src="assets/logo-dark.png" alt="eazyBIM"></a>

@@ -20,11 +20,23 @@ function launchCard() {
     ${cdHTML()}<div class="when">${ic('cal', 'sm')} موعد الإطلاق: ${esc(longDay(ld))}</div></div>`;
 }
 function ganttWin() {
-  const P = S().phases || [], ld = S().launchDate || '2026-12-20';
+  const P = teamPhases(), ld = S().launchDate || '2026-12-20';
   let a = today() <= ld && dayDiff(ld, today()) <= 30 ? today() : P.reduce((m, p) => p.start < m ? p.start : m, (P[0] || {}).start || today());
   let b = ld >= a ? ld : P.reduce((m, p) => p.end > m ? p.end : m, a);
   if (dayDiff(b, a) < 12) b = addDays(a, 12); if (dayDiff(b, a) > 30) b = addDays(a, 30);
   return { a: addDays(a, GOFF * 7), b: addDays(b, GOFF * 7), ld, P };
+}
+/* الخطة الزمنية: صف لكل فريق، من أول مهمة لآخر موعد، والتقدّم من مهامه */
+function teamPhases() {
+  return [['التسويق', 'فريق التسويق', '#7C4DFF', 'mkt'], ['التقني', 'فريق التقنية', '#1565D8', 'tech']].map(([tm, name, color, go]) => {
+    const T = (db.tasks || []).filter(t => (teamOf(t.owner) === tm || (!t.owner && t.team === tm)) && t.status !== 'ملغاة' && t.status !== 'مقترحة');
+    const op = T.filter(isOpen), dues = (op.length ? op : T).map(t => t.due).filter(Boolean).sort();
+    const starts = op.map(t => (t.createdAt || '').slice(0, 10)).filter(Boolean).sort();
+    let start = starts[0] || today(), end = dues[dues.length - 1] || today();
+    if (start < addDays(today(), -14)) start = addDays(today(), -14); if (end < start) end = start;
+    const done = T.filter(t => t.status === 'مكتملة').length;
+    return { id: 'team-' + go, name, color, start, end, go, _pr: { pct: T.length ? Math.round(done / T.length * 100) : 0, n: T.length, done } };
+  });
 }
 function ganttNav() {
   const { a } = ganttWin();
@@ -32,16 +44,16 @@ function ganttNav() {
 }
 function gantt() {
   const { a, b, ld, P } = ganttWin();
-  if (!P.length) return `<div class="empty">ما فيه مراحل. ${isSuper() ? '<a data-go="settings?tab=phases">أضفها من الإعدادات</a>' : ''}</div>`;
+  if (!P.length) return `<div class="empty">ما فيه مهام بمواعيد للفرق لسه</div>`;
   const n = dayDiff(b, a) + 1, pos = d => dayDiff(d, a) / n * 100, w = 100 / n;
   const days = [...Array(n)].map((_, i) => { const d = addDays(a, i); return `<span class="${d === today() ? 'today' : d === ld ? 'ld' : ''}" title="${esc(longDay(d))}">${+d.slice(8)}</span>`; }).join('');
   const rows = P.map(p => {
-    const pr = phaseProgress(p); if (p.end < a || p.start > b) return '<div class="row"></div>';
+    const pr = p._pr || phaseProgress(p); if (p.end < a || p.start > b) return '<div class="row"></div>';
     const s = Math.max(0, pos(p.start)), e = Math.min(100, pos(p.end) + w), c = esc(p.color || '#1565D8');
     return `<div class="row"><div class="gb" style="inset-inline-start:${s}%;width:${Math.max(e - s, w)}%;--c:${c}" title="${esc(p.name)} · ${esc(dShort(p.start))} ← ${esc(dShort(p.end))} · ${pr.pct}%${pr.byTime ? ' (حسب الوقت)' : ` (${pr.done}/${pr.n})`}"><em style="width:${pr.pct}%"></em><span>${esc(p.name)}</span><b>${pr.pct >= 100 ? ic('check', 'sm') : pr.pct + '%'}</b></div></div>`;
   }).join('');
   const inWin = d => d >= a && d <= b;
-  return `<div class="gantt2"><div class="gl">${P.map(p => `<div><i style="background:${esc(p.color)}"></i>${esc(p.name)}</div>`).join('')}<div class="gl-end"></div></div>
+  return `<div class="gantt2"><div class="gl">${P.map(p => `<div ${p.go ? `data-go="${p.go}" style="cursor:pointer"` : ''}><i style="background:${esc(p.color)}"></i>${esc(p.name)}${p._pr ? `<small class="gn">${p._pr.done}/${p._pr.n}</small>` : ''}</div>`).join('')}<div class="gl-end"></div></div>
     <div class="gr"><div class="days" style="grid-template-columns:repeat(${n},1fr)">${days}</div>${rows}<div class="row lrow"></div>
     ${inWin(today()) ? `<div class="vl t" style="inset-inline-start:${pos(today()) + w / 2}%"></div>` : ''}
     ${inWin(ld) ? `<div class="vl l" style="inset-inline-start:${pos(ld) + w / 2}%"></div><div class="lt" style="inset-inline-start:${pos(ld) + w / 2}%;transform:translateX(${pos(ld) > 88 ? 'calc(100% - 8px)' : pos(ld) < 8 ? '8px' : '50%'})">${ic('launch', 'sm')}<b>الإطلاق</b><small>${esc(dShort(ld))}</small></div>` : ''}</div></div>`;
@@ -123,7 +135,7 @@ function teamBoard(team, title, mgrL, spL, full) {
 function tcol(lbl, mem, team, lim = 5) {
   const N = mem.map(m => m.name), all = (db.tasks || []).filter(t => N.includes(t.owner) && t.status !== 'ملغاة' && t.status !== 'مقترحة');
   const dn = all.filter(t => t.status === 'مكتملة').length, open = sortTasks(all.filter(isOpen)), sh = open.slice(0, lim);
-  const link = N.length === 1 && (isSuper() || canEdit()) ? `tasks?owner=${encodeURIComponent(N[0])}${isSuper() ? '' : '&who=team'}` : `tasks?tm=${encodeURIComponent(team)}`;
+  const link = team === 'التسويق' ? 'mkt' : 'tech';
   return `<div class="tcol"><div class="tch"><b>${esc(lbl)}</b><span class="cnt" title="المكتملة من الكل">${dn} / ${all.length}</span></div>
     <div class="tsub">${N.length ? N.map(esc).join('، ') : 'ما فيه أحد بهالدور'}</div>
     <div class="tlist">${sh.length ? sh.map(t => tcard(t, N.length > 1)).join('') : '<div class="tempty">ما عليه مهام مفتوحة</div>'}</div>
@@ -149,13 +161,16 @@ function teamPage(k) {
   const [team, title, icon, a, b, sub] = TEAMPG[k];
   const T = (db.tasks || []).filter(t => (teamOf(t.owner) === team || (!t.owner && t.team === team)) && t.status !== 'ملغاة' && t.status !== 'مقترحة');
   const op = T.filter(isOpen), late = op.filter(t => tState(t) === 'late').length, dn = T.filter(t => t.status === 'مكتملة').length, pc = T.length ? Math.round(dn / T.length * 100) : 0;
+  const OL = [...(db.members || []).filter(m => m.team === team).map(m => m.name)].sort((x, y) => (y === me) - (x === me)), canAdd = canEdit() && OL.length && (isSuper() || myTeam() === team);
+  if (canAdd && !OL.includes(QA.owner || me)) QA.owner = OL[0];
   const k4 = (l, n, c) => `<div class="tk ${c}"><small>${l}</small><b>${n}</b></div>`;
   return `${ph(icon, 'فريق ' + title, sub)}
     <div class="tkpis">${k4('المفتوحة', op.length, '')}${k4('قيد التنفيذ', op.filter(t => t.status === 'قيد التنفيذ').length, 'teal')}${k4('المتأخرة', late, late ? 'red' : '')}${k4('المكتملة', dn, 'green')}<div class="tk wide"><small>إنجاز الفريق</small><div class="bar"><i style="width:${pc}%"></i></div><b>%${pc}</b></div></div>
+    ${canAdd ? `<div class="card tqa">${qaBox(OL)}</div>` : ''}
     <div class="tpage">${teamBoard(team, title, a, b, true)}</div>`;
 }
 const pMkt = () => teamPage('mkt'), pTech = () => teamPage('tech');
-pMkt.bind = pTech.bind = () => pHome.bind();
+pMkt.bind = pTech.bind = () => { pHome.bind(); bindQA(); };
 Object.assign(IC, {
   mega: '<path d="M3.5 20.5h17"/><path d="M5 16.5l4.5-5 3.5 3 6-7"/><path d="M15 7.5h4v4"/>',
   code: '<path d="m8.5 7-5 5 5 5"/><path d="m15.5 7 5 5-5 5"/><path d="m13.5 4.5-3 15"/>',
@@ -215,15 +230,16 @@ function filteredTasks() {
 }
 let QA = {};
 const QST = ['لم تبدأ', 'قيد التنفيذ', 'مقترحة', 'بانتظار رد'];
-function qaBox() {
+function qaBox(OL) {
   const v = { priority: 'متوسط', status: 'لم تبدأ', ...QA }, own = QA.owner || me;
+  const LST = OL || [me, ...(isSuper() ? names() : mates()).filter(n => n !== me)];
   const seg = (k, L) => `<div class="seg" data-seg="${k}">${L.map(x => `<button type="button" class="${v[k] === x ? 'on' : ''}" data-sv="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
   return `<div class="qa" id="qa">
     <div class="qrow"><input id="qaT" placeholder="اكتب المهمة أو الملاحظة أو الاقتراح… واضغط Enter" value="${esc(v.title || '')}" autocomplete="off">
       <input id="qaSec" list="dl_qsec" placeholder="القسم" value="${esc(v.section || '')}" autocomplete="off"><datalist id="dl_qsec">${(S().sections || []).map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       <select id="qaP" title="الأولوية">${opts(PRIS().map(p => p.name), v.priority, false)}</select>
       <select id="qaSt" title="الحالة">${opts(QST, v.status, false)}</select>
-      ${isSuper() || mates().length > 1 ? `<select id="qaO" title="لمين؟">${[me, ...(isSuper() ? names() : mates()).filter(n => n !== me)].map(n => `<option value="${esc(n)}" ${own === n ? 'selected' : ''}>${n === me ? 'لي أنا' : 'لـ ' + esc(n)}</option>`).join('')}</select>` : ''}
+      ${LST.length > 1 ? `<select id="qaO" title="لمين؟">${LST.map(n => `<option value="${esc(n)}" ${own === n ? 'selected' : ''}>${n === me ? 'لي أنا' : 'لـ ' + esc(n)}</option>`).join('')}</select>` : ''}
       <button class="btn" id="qaS">${ic('plus', 'sm')} أضف</button></div>
     <div class="qrow2"><input id="qaDt" placeholder="تفاصيل إضافية (اختياري)" value="${esc(v.details || '')}" autocomplete="off">
       <button type="button" class="btn ghost sm ${QA._more ? 'on' : ''}" id="qaMore">${ic('settings', 'sm')} جهاز، نوع، مدة، مبلغ، موعد</button>${Object.keys(QA).some(k => k !== '_more' && k !== 'owner') ? `<button class="btn ghost sm" id="qaX" type="button" title="مسح">${ic('x', 'sm')}</button>` : ''}</div>
@@ -697,7 +713,7 @@ const sw = (path, on, dis) => `<label class="switch"><input type="checkbox" data
 const listEd = (key, title, icon, desc) => `<div class="card sc"><h3>${ic(icon, 'sm')} ${title}</h3><div class="d">${desc}</div><div class="chips">${(SD[key] || []).map((x, i) => `<span class="pill grey" style="font-size:13px;padding:4px 10px">${esc(x)} <a data-rm="${key}:${i}" title="شيل" style="color:inherit">${ic('x', 'sm')}</a></span>`).join('')}</div><div style="display:flex;gap:6px"><input data-addv="${key}" placeholder="أضف…"><button class="btn soft sm" data-add="${key}">${ic('plus', 'sm')}</button></div></div>`;
 function sGeneral() {
   return `<div class="sgrid">${listEd('teams', 'الفرق', 'team', 'كل فريق يشتغل على لوحة مهام وحدة ويشوفون مهام بعض (التقني مع التقني، والتسويق مع التسويق). السوبر أدمن يشوف الكل')}
-    <div class="card sc"><h3>${ic('launch', 'sm')} موعد الإطلاق</h3><div class="d">صار يتعدّل من صفحة «خطة الإطلاق» مباشرة</div><a class="btn soft sm" data-go="launch">${ic('launch', 'sm')} افتح خطة الإطلاق</a></div>
+    <div class="card sc"><h3>${ic('launch', 'sm')} موعد الإطلاق</h3><div class="d">يطلع على الخطة الزمنية في لوحة التحكم</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="date" id="ldD" value="${esc(S().launchDate || '2026-12-20')}" style="width:auto"><label style="display:flex;gap:6px;align-items:center;font-weight:700;font-size:13px;cursor:pointer"><input type="checkbox" id="ldC" style="width:auto" ${S().launchConfirmed ? 'checked' : ''}> مؤكد رسميًا</label><button class="btn sm" id="ldS">${ic('save', 'sm')} حفظ</button></div></div>
     <div class="card sc"><h3>${ic('layers', 'sm')} الأقسام والتصنيفات</h3><div class="d">ما تحتاج تضيفها من هنا: اكتب القسم الجديد وقت إضافة المهمة، أو اختر «＋ إضافة جديد…» من أي قائمة، وتنحفظ للكل</div></div></div>`;
 }
 function sTasks() {
@@ -732,6 +748,7 @@ function sBackup() {
     <div class="card sc"><h3>${ic('history', 'sm')} نسخ تلقائية</h3><div class="d">GitHub يحفظ كل نسخة من كل ملف مع اسم اللي عدّل ووقته. أي شي ينحذف بالغلط يرجع من هناك.</div><a class="btn ghost sm" target="_blank" rel="noopener" href="https://github.com/${CFG.owner}/${CFG.repo}/commits/${CFG.branch}">افتح السجل في GitHub</a></div></div>`;
 }
 pSettings.bind = () => {
+  { const ls = $("#ldS"); if (ls) ls.onclick = () => { const d = $("#ldD").value, c = $("#ldC").checked; if (!d) return toast("اختر التاريخ", true); act(() => mutate("settings", st => { st.launchDate = d; st.launchConfirmed = c; }, `غيّر موعد الإطلاق إلى ${d}`), `موعد الإطلاق صار ${dShort(d)}`); }; }
   $$('[data-st]').forEach(b => b.onclick = () => setQ({ tab: b.dataset.st }));
   const re = () => { render.keep = true; render(); };
   const setPath = (p, v) => { const k = p.split('.'); let o = SD; while (k.length > 1) { const a = k.shift(); o = o[a] = o[a] || {}; } o[k[0]] = v; };

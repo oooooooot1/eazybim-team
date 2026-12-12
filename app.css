@@ -702,3 +702,8 @@ body.docbig .desk{padding:20px 12px 40px}
 .dbox{margin-top:12px}.dbox summary{cursor:pointer;color:var(--mute);font-weight:800;font-size:13px;padding:6px 2px;list-style:none;display:flex;align-items:center;gap:6px}
 .dbox summary::-webkit-details-marker{display:none}.dbox .tlist{margin-top:6px;opacity:.75}
 @media (max-width:1100px){.tkpis{grid-template-columns:repeat(2,1fr)}.tk.wide{grid-column:1/-1}}
+
+/* v18: الخطة الزمنية بالفرق، والإضافة السريعة في صفحة الفريق */
+.gantt2 .gl .gn{margin-inline-start:auto;color:var(--mute);font-weight:800;font-size:11.5px;direction:ltr}
+.gantt2 .gl div{display:flex;align-items:center;gap:8px}
+.tqa{margin-bottom:16px;padding:16px 18px!important}.tqa .qa{margin:0}
