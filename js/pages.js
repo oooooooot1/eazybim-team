@@ -129,7 +129,7 @@ function teamBoard(team, title, mgrL, spL, full) {
   const M = (db.members || []).filter(m => m.team === team);
   let mg = M.filter(m => /مدير/.test(m.role || '')); if (!mg.length) mg = M.filter(m => m.access === 'super').slice(0, 1);
   const sp = M.filter(m => !mg.includes(m)), un = (db.tasks || []).filter(t => !t.owner && t.team === team && isOpen(t));
-  return `<div class="card tboard"><div class="tbh"><div class="h">${img3d(team === 'التسويق' ? 5 : team === 'التقني' ? 6 : 1, 'tbi')} ${esc(title)}</div></div>
+  return `<div class="card tboard"><div class="tbh"><div class="h">${img3d(team === 'التسويق' ? 5 : team === 'التقني' ? 6 : 1, 'tbi')} ${esc(title)}</div></div>${!full && typeof opsMini === 'function' ? opsMini(team) : ''}
     <div class="tcols">${tcol(mgrL, mg, team, full ? Infinity : 5)}${tcol(spL, sp, team, full ? Infinity : 5)}</div>${full && un.length ? `<div class="unbox"><div class="tch"><b>بدون مسؤول في الفريق</b><span class="cnt">${un.length}</span></div><div class="tsub">وزّعها: افتح المهمة واختر لمين</div><div class="tlist ungrid">${sortTasks(un).map(t => tcard(t)).join('')}</div></div>` : ''}</div>`;
 }
 function tcol(lbl, mem, team, lim = 5) {
@@ -185,14 +185,17 @@ function teamPage(k) {
   const TM = (db.members || []).filter(m => m.team === team).map(m => m.name).sort((x, y) => (y === me) - (x === me)), OL = isSuper() ? [...TM, ...(db.members || []).filter(m => m.team !== team && m.access !== 'viewer').map(m => m.name)] : isLead() ? TM : [me], canAdd = canEdit() && TM.length && (isSuper() || (myScope() === team && TM.includes(me)));
   if (canAdd && !OL.includes(QA.owner || me)) QA.owner = OL[0];
   const k4 = (l, n, c) => `<div class="tk ${c}"><small>${l}</small><b>${n}</b></div>`;
-  return `${ph(icon, 'فريق ' + title, sub)}
+  const otab = opsTab(team);
+  if (otab !== 'tasks') return `${ph(icon, 'فريق ' + title, sub)}${opsHero(team)}${opsTabs(team)}<div class="opsb">${opsBody(team)}</div>`;
+  return `${ph(icon, 'فريق ' + title, sub)}${opsHero(team)}${opsTabs(team)}
     <div class="tkpis">${k4('المفتوحة', op.length, '')}${k4('قيد التنفيذ', op.filter(t => t.status === 'قيد التنفيذ').length, 'teal')}${k4('المتأخرة', late, late ? 'red' : '')}${k4('المكتملة', dn, 'green')}<div class="tk wide"><small>إنجاز الفريق</small><div class="bar"><i style="width:${pc}%"></i></div><b>%${pc}</b></div></div>
     ${canAdd ? `<div class="card tqa">${qaBox(OL)}</div>` : ''}
     <div class="tpage">${teamBoard(team, title, a, b, true)}</div>
     ${archive(team)}`;
 }
 const pMkt = () => teamPage('mkt'), pTech = () => teamPage('tech');
-pMkt.bind = pTech.bind = () => { pHome.bind(); bindQA(); bindArchive(); };
+pMkt.bind = () => { pHome.bind(); bindQA(); bindArchive(); bindOps('التسويق'); };
+pTech.bind = () => { pHome.bind(); bindQA(); bindArchive(); bindOps('التقني'); };
 Object.assign(IC, {
   mega: '<path d="M3.5 20.5h17"/><path d="M5 16.5l4.5-5 3.5 3 6-7"/><path d="M15 7.5h4v4"/>',
   code: '<path d="m8.5 7-5 5 5 5"/><path d="m15.5 7 5 5-5 5"/><path d="m13.5 4.5-3 15"/>',
