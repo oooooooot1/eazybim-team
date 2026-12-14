@@ -295,7 +295,7 @@ function fbList() {
     .sort((a, b) => fbNo(a) - fbNo(b));
   const chip = (val, l, n) => `<button class="ochip ${fs === val ? 'on' : ''}" data-fs="${esc(val)}"><b>${n}</b>${l}</button>`;
   const taskOf = f => f.taskId ? (db.tasks || []).find(t => t.id === f.taskId) : null;
-  const sel = (f, k, list, cls) => can ? `<select class="fbsel ${cls}" data-fe="${f.id}" data-k="${k}" ${k === 'priority' && f.priority ? `style="color:${FPR_C[f.priority] || ''}"` : ''}><option value="">—</option>${list.map(x => `<option value="${esc(x)}" ${f[k] === x ? 'selected' : ''}>${esc(k === 'priority' ? prLbl(x) : x)}</option>`).join('')}${f[k] && !list.includes(f[k]) ? `<option selected>${esc(f[k])}</option>` : ''}</select>`
+  const sel = (f, k, list, cls) => can ? `<select class="fbsel ${cls}" data-fe="${f.id}" data-k="${k}" ${k === 'priority' && f.priority ? `style="color:${FPR_C[f.priority] || ''}"` : ''}><option value="">—</option>${list.map(x => `<option value="${esc(x)}" ${f[k] === x ? 'selected' : ''}>${esc(k === 'priority' ? prLbl(x) : x)}</option>`).join('')}${f[k] && !list.includes(f[k]) ? `<option selected>${esc(f[k])}</option>` : ''}${k === 'section' ? '<option value="__addsec">＋ إضافة قسم…</option>' : ''}</select>`
     : (f[k] ? esc(f[k]) : '<span class="muted">—</span>');
   const noSt = F.filter(f => !f.status).length;
   return `<div class="card"><div class="ch">${ic('bulb', 'ic')} الملاحظات <span class="muted" style="font-weight:700;font-size:13px">${F.length} ملاحظة</span><span class="sp"></span>
@@ -310,7 +310,13 @@ function fbList() {
       <td data-stop>${sel(f, 'section', L0.sec, 'sec')}</td><td class="fbx">${esc(f.text || '')}</td>
       <td data-stop>${sel(f, 'priority', L0.pr, 'pr')}</td><td class="fbdue">${fbDueCell(f)}</td><td data-stop>${can ? sel(f, 'status', L0.st, 'st ' + (FST_C[f.status] || '')) : opill(f.status || '—', FST_C)}</td>
       <td class="fbdt">${f.details ? esc(f.details) : ''}</td>
-      <td>${t ? `<a data-task="${t.id}" data-stop>${esc(t.id)}</a> ${stPill(t.status)}` : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">ما فيه ملاحظات هنا</div>'}</div>`;
+      <td>${t ? `<a data-task="${t.id}" data-stop>${esc(t.id)}</a> ${stPill(t.status)}` : can && !fbClosed(f) ? `<button class="btn ghost sm fbtot" data-tot="${f.id}">${ic('tasks', 'sm')} حوّلها لمهمة</button>` : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : '<div class="empty">ما فيه ملاحظات هنا</div>'}</div>`;
+}
+/* يضيف قسم جديد للقوائم (ويرجّع اسمه) */
+async function fbAddSection(name) {
+  name = String(name || '').replace(/\s+/g, ' ').trim(); if (!name) return '';
+  if (!FBL().sec.includes(name)) await mutOps(o => { const t = o.tech = o.tech || {}, l = t.lists = t.lists || {}; l.sec = (l.sec && l.sec.length ? l.sec : FB_SEC0).slice(); if (!l.sec.includes(name)) l.sec.push(name); }, `أضاف قسم: ${name}`);
+  return name;
 }
 function fbAnalytics() {
   const F = db.feedback || [], L0 = FBL(), S = fbStats(F), N = F.length || 1;
@@ -353,8 +359,15 @@ function bindFb() {
   const fc = $('#fc'); if (fc) fc.onchange = () => keep({ fc: fc.value }); const fi = $('#fi'); if (fi) fi.onchange = () => keep({ fi: fi.value });
   const fq = $('#fq'); if (fq) { let h; fq.oninput = () => { clearTimeout(h); h = setTimeout(() => { bindFb.focus = true; keep({ fq: fq.value }); }, 280); }; if (bindFb.focus) { fq.focus(); fq.setSelectionRange(fq.value.length, fq.value.length); bindFb.focus = false; } }
   $$('[data-stop]').forEach(e => e.onclick = ev => { ev.stopPropagation(); if (e.dataset.task) taskModal(e.dataset.task); });
-  $$('select[data-fe]').forEach(s => { s.onclick = ev => ev.stopPropagation(); s.onchange = () => { const id = s.dataset.fe, k = s.dataset.k, val = s.value;
+  $$('select[data-fe]').forEach(s => { s.onclick = ev => ev.stopPropagation(); s.onfocus = () => { s.dataset.prev = s.value; }; s.onchange = () => { const id = s.dataset.fe, k = s.dataset.k, val = s.value;
+    if (val === '__addsec') { s.value = s.dataset.prev || ''; const f0 = (db.feedback || []).find(a => a.id === id);
+      return modal(`<h2>${ic('plus')} قسم جديد</h2><p class="muted" style="margin-top:-4px">ينضاف لقائمة الأقسام، وينحط للملاحظة #${fbNo(f0 || {})}.</p><div class="field"><label>اسم القسم</label><input id="nsec" maxlength="60" placeholder="مثلاً: الواقع الافتراضي"></div><div class="acts"><button class="btn" id="sv">إضافة</button><button class="btn ghost" id="cx">إلغاء</button></div>`, close => {
+        $('#cx').onclick = close; const go_ = async () => { const n = $('#nsec').value.replace(/\s+/g, ' ').trim(); if (!n) return $('#nsec').focus(); close();
+          act(async () => { await fbAddSection(n); await mutate('feedback', arr => { const x = arr.find(a => a.id === id); if (x) { x.section = n; x.updatedBy = me; x.updatedAt = nowStamp(); } }, `${id}: القسم ← ${n}`); }, `انضاف القسم «${n}»`); };
+        $('#sv').onclick = go_; $('#nsec').onkeydown = e => { if (e.key === 'Enter') go_(); }; });
+    }
     act(() => mutate('feedback', arr => { const x = arr.find(a => a.id === id); if (!x) return; if (k === 'status' && val === 'مكتملة' && x.status !== 'مكتملة') x.doneAt = today(); if (k === 'priority' && val !== x.priority) { if (fbSla(val)) x.due = addDays(today(), fbSla(val)); else delete x.due; } x[k] = val; x.updatedBy = me; x.updatedAt = nowStamp(); }, `${id}: ${k === 'status' ? 'الحالة' : k === 'priority' ? 'الأولوية' : 'القسم'} ← ${val || '—'}`), ''); }; });
+  $$('[data-tot]').forEach(b => b.onclick = ev => { ev.stopPropagation(); fbToTask(b.dataset.tot); });
   $$('[data-fb]').forEach(r => r.onclick = () => fbModal(r.dataset.fb));
   const a = $('#fbAdd'); if (a) a.onclick = () => fbModal();
   const x = $('#fbX'); if (x) x.onclick = fbExport;
@@ -385,7 +398,14 @@ function fbModal(id) {
     ${t ? `<div class="lockbar">${ic('tasks')} مربوطة بمهمة <a data-tk="${t.id}">${esc(t.id)} · ${esc(t.title)}</a> ${stPill(t.status)} ${t.owner ? '· ' + esc(t.owner) : ''}</div>` : ''}${hist(f)}
     <div class="acts">${can ? `<button class="btn" id="sv">حفظ</button>${f && !t ? `<button class="btn ghost" id="toT">${ic('tasks', 'sm')} حوّلها لمهمة</button>` : ''}` : ''}<button class="btn ghost" id="cx">إغلاق</button><span class="sp"></span>${f && opsLead('التقني') ? `<button class="btn danger sm" id="del">${ic('trash', 'sm')} حذف</button>` : ''}</div>`, close => {
     $('#cx').onclick = close;
-    const save = async (extra = {}) => { const v = { ...readForm(F), ...extra }; if (!v.text) return toast('اكتب الملاحظة', true); close();
+    const ss = $('#f_section'); if (ss && can) { ss.insertAdjacentHTML('beforeend', '<option value="__addsec">＋ إضافة قسم…</option>'); ss.dataset.prev = ss.value;
+      ss.onchange = () => { if (ss.value !== '__addsec') { ss.dataset.prev = ss.value; return; } ss.value = ss.dataset.prev || ''; const fld = ss.closest('.field'); if (fld.querySelector('.addrow')) return fld.querySelector('.addrow input').focus();
+        const row = document.createElement('div'); row.className = 'addrow'; row.innerHTML = `<input placeholder="اسم القسم الجديد" maxlength="60"><button type="button" class="btn sm">إضافة</button><button type="button" class="btn ghost sm">${ic('x', 'sm')}</button>`; fld.appendChild(row);
+        const inp = row.querySelector('input'), [ok, no] = row.querySelectorAll('button'); inp.focus(); no.onclick = () => row.remove();
+        const add = async () => { const n = inp.value.replace(/\s+/g, ' ').trim(); if (!n) return inp.focus(); ok.disabled = true;
+          try { await fbAddSection(n); if (![...ss.options].some(o => o.value === n)) ss.querySelector('option[value="__addsec"]').insertAdjacentHTML('beforebegin', `<option>${esc(n)}</option>`); ss.value = n; ss.dataset.prev = n; row.remove(); toast(`انضاف القسم «${n}»`); } catch (e) { ok.disabled = false; toast(errMsg(e), true); } };
+        ok.onclick = add; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }; }; }
+    const save = async (extra = {}) => { const v = { ...readForm(F), ...extra }; if (v.section === '__addsec') v.section = ''; if (!v.text) return toast('اكتب الملاحظة', true); close();
       if (!v.due && fbSla(v.priority) && !fbClosed(v)) v.due = addDays(today(), fbSla(v.priority)); if (f && v.due === fbDue(f) && !f.due) delete v.due; if (f && v.priority !== f.priority && fbSla(v.priority) && (!v.due || v.due === fbDue(f))) v.due = addDays(today(), fbSla(v.priority));
       return act(() => mutate('feedback', arr => { let x = id ? arr.find(a => a.id === id) : null;
         if (!x) { const no = Math.max(0, ...arr.map(fbNo)) + 1; x = { id: 'FB-' + String(no).padStart(3, '0'), no, createdBy: me, createdAt: nowStamp() }; arr.push(x); }
