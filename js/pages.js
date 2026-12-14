@@ -102,7 +102,7 @@ function pHome() {
   const BIG = { layers: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 16.5 9.5 5 9.5-5" opacity=".55"/></svg>', check: '<svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" stroke-width="2.6"/></svg>', clock: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>', bang: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5" stroke-width="2.6"/><circle cx="12" cy="16.4" r="1.1" fill="currentColor" stroke="none"/></svg>' };
   const TI = { cur: 'team', pri: 'flag', back: 'layers', ph: 'list' };
   const BRD = [['التسويق', 'التسويق', 'مدير التسويق', 'أخصائي التسويق'], ['التقني', 'التقنية', 'مدير التقنية', 'أخصائي البرمجة']].filter(([tm]) => seeAll() || myScope() === tm);
-  return `<div class="dash2 ${BRD.length === 1 ? 'solo' : ''}">
+  return `${typeof liveCard === 'function' ? liveCard() : ''}<div class="dash2 ${BRD.length === 1 ? 'solo' : ''}">
     <div class="a-kpi">
       ${st('blue', img3d(1), 'إجمالي المهام', T.length)}
       ${st('green', img3d(2), 'مكتملة', done)}
@@ -219,6 +219,8 @@ pHome.bind = () => {
   $$('[data-ht]').forEach(b => b.onclick = () => setQ({ ht: b.dataset.ht }));
   const a = $('#addT'); if (a) a.onclick = () => taskModal();
   $$('[data-gm]').forEach(b => b.onclick = () => { GOFF = +b.dataset.gm ? GOFF + +b.dataset.gm : 0; render.keep = true; render(); });
+
+  if (typeof bindLive === 'function') bindLive();
 };
 
 /* ---------- المهام: كل واحد يشوف مهامه، والسوبر يقدر يشوف الكل ---------- */

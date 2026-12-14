@@ -883,3 +883,31 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(34,195,224,.16
 }
 @keyframes shUp{from{transform:translateY(100%)}to{transform:none}}
 @keyframes sbIn{from{opacity:0}to{opacity:1}}
+
+/* ===== v30: المنصة الحين ===== */
+.card.lv{background:linear-gradient(135deg,#0B1F3A,#123764 60%,#0E4E7A);color:#fff;border:0;padding:14px 18px;margin-bottom:16px;overflow:hidden;position:relative}
+.lv::before{content:"";position:absolute;inset:-40% -10% auto auto;width:420px;height:420px;background:radial-gradient(circle,rgba(34,195,224,.22),transparent 60%);pointer-events:none}
+.lvh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:relative}
+.lvh .h{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800}
+.lvh .h small{font-size:12px;font-weight:600;color:#9FC3EA;direction:ltr}
+.lvh .tbi{width:34px;height:34px}
+.lvh .sp{flex:1}
+.lvst{font-size:13px;color:#C9DBF2;display:inline-flex;align-items:center;gap:6px}
+.lvdot{width:9px;height:9px;border-radius:50%;background:#94A3B8;display:inline-block}
+.lvdot.on{background:#22C55E;animation:lvPulse 1.6s infinite}
+.lvdot.bad{background:#F59E0B}
+@keyframes lvPulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}70%{box-shadow:0 0 0 9px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+.lv .ochips{margin:0}
+.lv .ochip{background:rgba(255,255,255,.08);color:#DCE8F7;border-color:rgba(255,255,255,.14)}
+.lv .ochip.on{background:#fff;color:#0B1F3A;border-color:#fff}
+.lv .btn.ghost{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.2)}
+.lv .iconbtn{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.2)}
+.lvg{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-top:12px;position:relative}
+.lvc{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.lvc small{font-size:12.5px;color:#B8CDE8;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvc b{font-size:26px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.lvc .lvs{font-size:11px;color:#8FB0D6}
+.lvc.act{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.35)}
+.lvc.act b{color:#86EFAC}
+@media (max-width:1250px){.lvg{grid-template-columns:repeat(4,1fr)}}
+@media (max-width:760px){.lvg{grid-template-columns:repeat(2,1fr)}.lvh .sp{display:none}.lvc b{font-size:22px}.lv .ochips{width:100%;overflow-x:auto;flex-wrap:nowrap}}
