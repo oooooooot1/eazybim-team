@@ -869,3 +869,17 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(34,195,224,.16
 .omini span.hot{background:#FDECEA;color:#B91C1C}.omini span.hot b{color:#B91C1C}.omini:hover span{filter:brightness(.97)}
 @media (max-width:1200px){.ohero{grid-template-columns:repeat(3,1fr)}.ohk:nth-child(4){border-inline-start:0}.ohk:nth-child(n+4){border-top:1px solid rgba(255,255,255,.09)}}
 @media (max-width:800px){.ohero{grid-template-columns:repeat(2,1fr)}.ohk{border-inline-start:0!important;border-top:1px solid rgba(255,255,255,.09)}.o2,.o3,.o4,.gate{grid-template-columns:1fr}.fun{grid-template-columns:100px 1fr 60px}.ohk b{font-size:24px}}
+
+/* ===== v29.1: الجوال: القائمة الجانبية تنسحب، والقوائم الصغيرة لوحة من تحت ===== */
+.scrim{display:none}
+@media (max-width:860px){
+  .scrim{display:block;position:fixed;inset:0;background:rgba(6,16,32,.45);z-index:79;opacity:0;pointer-events:none;transition:opacity .25s}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .side{touch-action:pan-y}
+  .sheetbg{position:fixed;inset:0;background:rgba(6,16,32,.45);z-index:98;animation:sbIn .2s ease-out}
+  .pop.sheet{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-height:78vh;z-index:99;border-radius:20px 20px 0 0;padding:10px 10px calc(14px + env(safe-area-inset-bottom));animation:shUp .24s cubic-bezier(.22,1,.36,1)}
+  .pop.sheet::before{content:"";display:block;width:42px;height:5px;border-radius:9px;background:#CBD5E1;margin:2px auto 10px}
+  .pop.sheet .pi{padding:13px 10px}
+}
+@keyframes shUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes sbIn{from{opacity:0}to{opacity:1}}

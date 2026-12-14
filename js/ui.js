@@ -134,10 +134,11 @@ function render() {
   if (render.keep) { window.scrollTo(0, y); render.keep = false; }
 }
 function bindShell() {
-  $$('[data-chat]').forEach(b => b.onclick = () => { $('#side').classList.remove('open'); openChat(); });
-  $('#who').onclick = e => acctMenu(e.currentTarget);
-  $('#burger').onclick = () => { $('#side').classList.toggle('open'); };
-  $$('#side .nav a').forEach(a => a.addEventListener('click', () => $('#side').classList.remove('open')));
+  $$('[data-chat]').forEach(b => b.onclick = () => { setSide(false); openChat(); });
+  $('#who').onclick = e => { const a = e.currentTarget; if (isPhone()) setSide(false); acctMenu(a); };
+  $('#burger').onclick = () => setSide(!$('#side').classList.contains('open'));
+  $$('#side .nav a').forEach(a => a.addEventListener('click', () => setSide(false)));
+  bindSideSwipe(); { const sc = $('#scrim'); if (sc) { sc.classList.toggle('on', false); sc.style.opacity = ''; } }
   $('#bell').onclick = e => bellPop(e.currentTarget);
   const ad = $('#addDay'); if (ad) ad.onclick = () => dailyModal();
   const gs = $('#gs'); if (gs) { gs.oninput = () => searchPop(gs); gs.onfocus = () => gs.value && searchPop(gs); }
@@ -158,17 +159,55 @@ function modal(html, bind, wide) {
   bind && bind(close); const first = m.querySelector('input:not([type=checkbox]):not([readonly]),textarea'); if (first && !first.value && !m.querySelector('.ro')) first.focus();
   return close;
 }
+/* القائمة الجانبية في الجوال: تنفتح وتنسكر بالزر أو بالسحب أو بالضغط برّاها */
+const isPhone = () => matchMedia('(max-width:860px)').matches;
+function setSide(open) {
+  const s = $('#side'); if (!s) return; s.classList.toggle('open', open); s.style.transform = ''; s.style.transition = '';
+  let sc = $('#scrim'); if (!sc) { sc = document.createElement('div'); sc.id = 'scrim'; sc.className = 'scrim'; sc.onclick = () => setSide(false); document.body.appendChild(sc); }
+  sc.classList.toggle('on', open && isPhone()); sc.style.opacity = '';
+}
+function bindSideSwipe() {
+  if (bindSideSwipe.done) return; bindSideSwipe.done = true;
+  let x0 = 0, y0 = 0, mode = '', dx = 0;
+  document.addEventListener('touchstart', e => {
+    mode = ''; if (!isPhone() || e.touches.length !== 1) return; const t = e.touches[0], s = $('#side'); if (!s) return;
+    x0 = t.clientX; y0 = t.clientY; dx = 0;
+    if (s.classList.contains('open')) mode = 'close';
+    else if (x0 > innerWidth - 22 && $('#modal').hidden && !$('.chat')) mode = 'open';
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!mode) return; const t = e.touches[0], s = $('#side'); if (!s) return; dx = t.clientX - x0;
+    if (mode === 'open' || mode === 'close') {
+      const dy = Math.abs(t.clientY - y0);
+      if (dy > Math.abs(dx) && dy > 8) { mode = ''; return; }
+      if (Math.abs(dx) < 8) return; mode = mode === 'open' ? 'drag-open' : 'drag-close'; s.style.transition = 'none';
+    }
+    const w = s.offsetWidth, off = mode === 'drag-close' ? Math.min(Math.max(dx, 0), w) : Math.min(Math.max(w * 1.05 + dx, 0), w * 1.05);
+    s.style.transform = `translateX(${off}px)`;
+    let sc = $('#scrim'); if (!sc) { setSide(false); sc = $('#scrim'); s.style.transition = 'none'; s.style.transform = `translateX(${off}px)`; }
+    sc.classList.add('on'); sc.style.opacity = String(Math.max(0, 1 - off / w));
+  }, { passive: true });
+  document.addEventListener('touchend', () => {
+    const s = $('#side'), m = mode; mode = ''; if (!s || !m.startsWith('drag')) return;
+    const w = s.offsetWidth; setSide(m === 'drag-close' ? dx < w * 0.3 : dx < -w * 0.3);
+  });
+}
 function popOver(anchor, html, bind) {
   closePop(); const r = anchor.getBoundingClientRect(), p = document.createElement('div');
   p.className = 'pop'; p.id = 'pop'; p.innerHTML = html; document.body.appendChild(p);
-  const w = p.offsetWidth; let left = Math.min(Math.max(8, r.left + r.width - w), innerWidth - w - 8);
-  p.style.top = (r.bottom + scrollY + 8) + 'px'; p.style.left = left + 'px';
+  if (isPhone()) {
+    // في الجوال: لوحة تطلع من تحت فوق كل شي
+    p.classList.add('sheet'); const bg = document.createElement('div'); bg.className = 'sheetbg'; bg.id = 'sheetbg'; bg.onclick = closePop; document.body.insertBefore(bg, p);
+  } else {
+    const w = p.offsetWidth; let left = Math.min(Math.max(8, r.left + r.width - w), innerWidth - w - 8);
+    p.style.top = (r.bottom + scrollY + 8) + 'px'; p.style.left = left + 'px';
+  }
   setTimeout(() => document.addEventListener('mousedown', outside), 0);
   function outside(e) { if (!p.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) closePop(); }
   closePop.fn = () => document.removeEventListener('mousedown', outside);
   bind && bind(p); return p;
 }
-function closePop() { const p = $('#pop'); if (p) p.remove(); if (closePop.fn) { closePop.fn(); closePop.fn = null; } }
+function closePop() { const p = $('#pop'); if (p) p.remove(); const bg = $('#sheetbg'); if (bg) bg.remove(); if (closePop.fn) { closePop.fn(); closePop.fn = null; } }
 function opts(list, val, blank) {
   return (blank !== false ? `<option value="">${esc(blank || '—')}</option>` : '') + list.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${esc(l)}</option>`; }).join('');
 }
