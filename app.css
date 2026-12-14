@@ -911,3 +911,34 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(34,195,224,.16
 .lvc.act b{color:#86EFAC}
 @media (max-width:1250px){.lvg{grid-template-columns:repeat(4,1fr)}}
 @media (max-width:760px){.lvg{grid-template-columns:repeat(2,1fr)}.lvh .sp{display:none}.lvc b{font-size:22px}.lv .ochips{width:100%;overflow-x:auto;flex-wrap:nowrap}}
+
+/* ===== v31: الملاحظات بنفس ملف الإكسل ===== */
+.fbsub{margin:0 0 12px}
+.fbt td{vertical-align:top}
+.fbt .fbn{font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fbt .fbd{white-space:nowrap;font-size:13px;color:#475569}
+.fbt .fbx{min-width:320px;max-width:560px;font-weight:600;line-height:1.6}
+.fbt .fbdt{min-width:180px;max-width:320px;font-size:13px;color:#475569;line-height:1.55}
+.fbsel{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;font-size:13px;font-weight:700;background:#fff;max-width:190px;cursor:pointer}
+.fbsel.sec{font-weight:600}
+.fbsel.st.green{background:#ECFDF5;color:#047857;border-color:#A7F3D0}
+.fbsel.st.amber{background:#FFFBEB;color:#B45309;border-color:#FDE68A}
+.fbsel.st.red{background:#FEF2F2;color:#B91C1C;border-color:#FECACA}
+.fbsel.st.teal{background:#F0FDFA;color:#0F766E;border-color:#99F6E4}
+.fbt tr.st-مكتملة td.fbx{color:#64748B}
+.fbk{grid-template-columns:repeat(9,1fr)}
+.fban{margin-top:14px}
+.antbl td.num,.antbl th.num{text-align:center;font-variant-numeric:tabular-nums}
+.antbl tr.tot td{font-weight:800;background:#F1F5FB}
+.anb{display:block;height:5px;border-radius:9px;background:#EEF2F7;margin-top:5px;max-width:220px}
+.anb i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#1E6BFF,#22C3E0)}
+.fbli{display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto}
+.fbli .oit{display:flex;align-items:center;gap:8px}.fbli .oit span:first-child{flex:1}
+@media (max-width:1250px){.fbk{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:760px){.fbk{grid-template-columns:repeat(2,1fr)}.fbt .fbx{min-width:240px}}
+.fbt select.fbsel{width:auto;height:32px;min-height:0;padding:3px 6px;line-height:1.2;align-self:start}
+.fbt select.fbsel.sec{min-width:170px}
+.fbt select.fbsel.pr{min-width:96px}
+.fbt select.fbsel.st{min-width:118px}
+.fbt td:has(> select.fbsel){white-space:nowrap}
+.o2>.fban,.o3>.card{min-width:0}.fban .scroll-x{overflow-x:auto}
