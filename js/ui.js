@@ -34,11 +34,12 @@ const isOpen = t => !isClosed(t) && t.status !== 'مقترحة';
 function tState(t) {
   if (isClosed(t)) return 'closed';
   if (t.status === 'مؤجلة') return t.reviewOn && t.reviewOn <= today() ? 'review' : 'parked';
+  if (t.status === WAIT && t.sentAt && (!t.due || t.sentAt.slice(0, 10) <= t.due)) return 'ok'; // خلّصها في موعدها وينتظر الموافقة: ما تنحسب متأخرة
   if (!t.due) return 'none'; const d = dayDiff(t.due, today());
   return d < 0 ? 'late' : d === 0 ? 'today' : d <= 2 ? 'soon' : 'ok';
 }
-const ST_CLASS = { 'مقترحة': 'violet', 'لم تبدأ': 'grey', 'قيد التنفيذ': '', 'قيد المراجعة': 'amber', 'بانتظار رد': 'orange', 'مؤجلة': 'teal', 'مكتملة': 'green', 'ملغاة': 'grey' };
-const ST_ICON = { 'مقترحة': 'bulb', 'لم تبدأ': 'pause', 'قيد التنفيذ': 'spin', 'قيد المراجعة': 'search', 'بانتظار رد': 'clock', 'مؤجلة': 'history', 'مكتملة': 'check', 'ملغاة': 'x' };
+const ST_CLASS = { 'مقترحة': 'violet', 'لم تبدأ': 'grey', 'قيد التنفيذ': '', 'بانتظار الموافقة': 'amber', 'بانتظار رد': 'orange', 'مؤجلة': 'teal', 'مكتملة': 'green', 'ملغاة': 'grey' };
+const ST_ICON = { 'مقترحة': 'bulb', 'لم تبدأ': 'pause', 'قيد التنفيذ': 'spin', 'بانتظار الموافقة': 'search', 'بانتظار رد': 'clock', 'مؤجلة': 'history', 'مكتملة': 'check', 'ملغاة': 'x' };
 const stPill = s => `<span class="pill stp ${ST_CLASS[s] ?? 'grey'}">${esc(s)}${ic(ST_ICON[s] || 'pause', 'sm')}</span>`;
 function priFlag(n) { if (!n) return '<span class="muted">—</span>'; const p = priOf(n), r = priRank(n); return `<span class="flag" style="color:${p.color};background:${p.color}12;border-color:${p.color}33">${esc(p.name)}${ic(r >= 3 ? 'cu1' : 'cu2', 'sm')}</span>`; }
 function dueCell(t) {
@@ -274,18 +275,20 @@ function notes() {
   const N = S().notify || {}, seen = localStorage.getItem('ez_seen_' + me) || '', out = [];
   const add = (fresh, icon, text, at, open) => out.push({ fresh, icon, text, at, open });
   if (N.assigned !== false) (db.tasks || []).filter(t => t.owner === me && isOpen(t) && t.updatedBy && t.updatedBy !== me && (t.updatedAt || '') > seen)
-    .forEach(t => add(true, 'tasks', `<b>${esc(t.updatedBy)}</b> حدّث مهمة لك: ${esc(t.title)}`, t.updatedAt, () => taskModal(t.id)));
+    .forEach(t => add(true, t.returned ? 'refresh' : 'tasks', t.returned ? `↩ <b>${esc(t.returned.by)}</b> رجّع لك «${esc(t.title)}»: ${esc(t.returned.note)}` : `<b>${esc(t.updatedBy)}</b> حدّث مهمة لك: ${esc(t.title)}`, t.updatedAt, () => taskModal(t.id)));
   // إنجازات خلصت وأنت مو موجود: تبقى في الجرس لين تشوفها
   (db.tasks || []).filter(t => t.status === 'مكتملة' && (t.updatedAt || t.doneAt || '') > seen && (t.updatedBy || t.owner) !== me && watchDone(t) && dayDiff(today(), String(t.updatedAt || t.doneAt).slice(0, 10)) <= 7)
     .forEach(t => add(true, 'check', `✅ <b>${esc(t.owner)}</b> خلّص مهمته: ${esc(t.title)}`, t.updatedAt || t.doneAt, () => taskModal(t.id)));
+  (db.tasks || []).filter(t => t.status === 'مكتملة' && t.owner === me && t.approvedBy && t.approvedBy !== me && (t.approvedAt || '') > seen)
+    .forEach(t => add(true, 'check', `✅ <b>${esc(t.approvedBy)}</b> وافق على مهمتك: ${esc(t.title)}`, t.approvedAt, () => taskModal(t.id)));
   if (typeof offDue === 'function') (db.offices || []).filter(o => offDue(o) && (o.owner === me || (!o.owner && opsLead('التسويق')))).forEach(o => add(true, 'clock', `متابعة مكتب اليوم: <b>${esc(o.name)}</b>${o.followUp < today() ? ' (متأخرة)' : ''}`, o.followUp, () => go('mkt', { ot: 'offices', of: 'due' })));
   if (typeof fbModal === 'function') (db.feedback || []).filter(f => f.status === 'جديدة' && f.createdBy !== me && (f.createdAt || '') > seen && (opsLead('التقني') || meM().team === 'التقني')).forEach(f => add(true, 'bulb', `ملاحظة جديدة #${f.no || ''}: <b>${esc((f.text || '').slice(0, 70))}</b>${f.priority ? ' · ' + esc(f.priority) : ''}`, f.createdAt, () => fbModal(f.id)));
   if (typeof fbLate === 'function' && opsLead('التقني')) { const n = (db.feedback || []).filter(fbLate).length; if (n) add(true, 'alert', `<b>${n}</b> ملاحظة متأخرة عن موعدها`, today(), () => go('tech', { ot: 'fb', fs: 'late' })); }
   if (N.late !== false) myOpen().filter(t => tState(t) === 'late').forEach(t => add(true, 'alert', `مهمتك متأخرة: ${esc(t.title)} (موعدها ${esc(dShort(t.due))})`, t.due, () => taskModal(t.id)));
   if (N.mention !== false) (db.tasks || []).forEach(t => (t.comments || []).filter(c => c.by !== me && (c.text || '').includes('@' + me) && (c.at || '') > seen)
     .forEach(c => add(true, 'msg', `<b>${esc(c.by)}</b> ذكرك في «${esc(t.title)}»: ${esc(c.text.slice(0, 80))}`, c.at, () => taskModal(t.id))));
-  if (N.review !== false) (db.tasks || []).filter(t => t.status === 'قيد المراجعة' && (t.requestedBy === me || (isSuper() && !t.requestedBy)))
-    .forEach(t => add(true, 'eye', `تنتظر مراجعتك: ${esc(t.title)}`, t.updatedAt, () => taskModal(t.id)));
+  if (N.review !== false) (db.tasks || []).filter(myOk)
+    .forEach(t => add(true, 'eye', `⏳ <b>${esc(t.owner)}</b> خلّص وينتظر موافقتك: ${esc(t.title)}`, t.sentAt || t.updatedAt, () => taskModal(t.id)));
   if (N.orders !== false) {
     (db.decisions || []).filter(d => d.assignee === me && d.status === 'ساري' && d.createdBy !== me && (d.createdAt || '') > seen)
       .forEach(d => add(true, 'orders', `<b>${esc(d.who)}</b> (${esc(d.type)}): ${esc(d.text.slice(0, 90))}`, d.createdAt, () => orderModal(d.id)));

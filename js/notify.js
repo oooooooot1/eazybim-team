@@ -76,7 +76,7 @@ function permCard() {
   $('#npY').onclick = askNotify; $('#npN').onclick = () => { sessionStorage.setItem('ez_nperm', '1'); c.remove(); };
 }
 
-/* مين يوصله إشعار «خلّص مهمته»: الإدارة العليا (المدير العام وسوبر المدير) ومدير صاحب المهمة واللي طلبها. بدون موافقة من أحد */
+/* مين يوصله إشعار «خلّص مهمته»: الإدارة العليا (المدير العام وسوبر المدير) ومدير صاحب المهمة واللي طلبها. توصلهم بعد موافقة سوبر أدمن الفريق بس */
 function watchDone(t) { if (!t.owner || t.owner === me) return false; const mg = typeof managerOf === 'function' ? managerOf(t.owner) : null; return isSuper() || (mg && mg.name === me) || t.requestedBy === me; }
 /* وش تغيّر بين نسختين من البيانات: كل حدث من شخص ثاني يصير إشعار */
 function snapDb() { return JSON.parse(JSON.stringify({ tasks: db.tasks || [], decisions: db.decisions || [], daily: db.daily || [], minutes: db.minutes || [], files: db.files || [] })); }
@@ -90,10 +90,13 @@ function diffNotify(P) {
       ? { title: '📋 مهمة جديدة لك', body: `${t.createdBy || ''}: ${cut(t.title)}`, icon: '📋', target: { task: t.id }, w: 3 }
       : { title: '📋 مهمة جديدة', body: `${t.createdBy || ''} أضاف${t.owner ? ` لـ ${t.owner}` : ''}: ${cut(t.title)}`, icon: '📋', target: { task: t.id }, w: 1 }); return; }
     if (by === me) return;
-    if (t.status === 'مكتملة' && o.status !== 'مكتملة') { if (watchDone(t)) ev.push({ title: `✅ ${by} خلّص مهمته`, body: cut(t.title), icon: '✅', sound: 'done', target: { task: t.id }, w: 3 }); }
+    if (t.status === WAIT && o.status !== WAIT) { if (myOk(t)) ev.push({ title: `⏳ ${t.owner} خلّص وينتظر موافقتك`, body: cut(t.title), icon: '⏳', sound: 'done', target: { task: t.id }, w: 4 }); }
+    else if (t.returned && t.returned.at !== (o.returned || {}).at) { if (t.owner === me) ev.push({ title: `↩ ${t.returned.by} رجّع لك مهمة`, body: `${cut(t.title).slice(0, 50)}: ${cut(t.returned.note)}`, icon: '↩', target: { task: t.id }, w: 4 }); }
+    else if (t.status === 'مكتملة' && o.status !== 'مكتملة' && t.owner === me) ev.push({ title: `✅ ${by} وافق على مهمتك`, body: cut(t.title), icon: '✅', sound: 'done', target: { task: t.id }, w: 3 });
+    else if (t.status === 'مكتملة' && o.status !== 'مكتملة') { if (watchDone(t)) ev.push({ title: `✅ ${t.owner || by} خلّص مهمته`, body: cut(t.title) + (t.approvedBy ? ` · وافق ${t.approvedBy}` : ''), icon: '✅', sound: 'done', target: { task: t.id }, w: 3 }); }
     else if (t.owner === me && o.owner !== me) ev.push({ title: '📋 انسندت لك مهمة', body: `${by}: ${cut(t.title)}`, icon: '📋', target: { task: t.id }, w: 3 });
     else if (t.status !== o.status && (t.owner === me || t.requestedBy === me)) ev.push({ title: '🔄 تحديث على مهمة', body: `${by} غيّرها لـ «${t.status}»: ${cut(t.title)}`, icon: '🔄', target: { task: t.id }, w: 2 });
-    const oc = (o.comments || []).length; (t.comments || []).slice(oc).filter(c => c.by !== me).forEach(c => {
+    const oc = (o.comments || []).length; (t.comments || []).slice(oc).filter(c => c.by !== me && !c.s).forEach(c => {
       const mine = t.owner === me || t.requestedBy === me || (c.text || '').includes('@' + me);
       ev.push({ title: (c.text || '').includes('@' + me) ? `💬 ${c.by} ذكرك` : `💬 تعليق من ${c.by}`, body: `«${cut(t.title).slice(0, 50)}»: ${cut(c.text)}`, icon: '💬', sound: 'msg', target: { task: t.id }, w: mine ? 3 : 1 });
     });

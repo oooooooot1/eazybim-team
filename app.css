@@ -953,3 +953,11 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(34,195,224,.16
 .fbt select.fbsel.pr{min-width:150px}
 
 .fbt .fbtot{white-space:nowrap;font-size:12.5px;padding:4px 10px}
+
+/* v32: موافقة السوبر أدمن */
+.card.pend{border:1px solid #F5D9A8;margin-bottom:16px}.pend .ch{flex-wrap:wrap}.pend .ch .muted{font-size:13px;font-weight:600}
+.pend .cnt{background:var(--amberbg);color:#8A4B06;border-radius:12px;padding:0 10px;font-size:14px;font-weight:800}
+.pendr{display:flex;align-items:center;gap:10px;padding:12px 6px;border-top:1px solid var(--line);cursor:pointer}.pendr .pt{flex:1;min-width:0}.pendr .pt b{display:block;font-size:15px}.pendr .pt .muted{font-size:13px}
+.okbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--amberbg);border:1px solid #F5D9A8;border-radius:12px;padding:12px 14px;margin-bottom:14px}.okbar .muted{font-size:13px}.okbar .sp{flex:1}
+.lockbar.bk{background:#FFF1F0;color:#A32A1C;border-color:#F6C9C3}.lockbar.bk b{display:inline}.tcard .tm .wt{color:#9A5B0C}
+@media(max-width:760px){.pendr{flex-wrap:wrap}.pendr .pt{flex-basis:calc(100% - 50px)}.pendr .btn{flex:1}.okbar .btn{flex:1}}

@@ -7,7 +7,7 @@ const OBJ = new Set(['settings', 'chat', 'ops']);
 const DEMO = /[?&]demo\b/.test(location.search);
 const API = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://api.github.com';
 
-const TSTAT = ['مقترحة', 'لم تبدأ', 'قيد التنفيذ', 'قيد المراجعة', 'بانتظار رد', 'مؤجلة', 'مكتملة', 'ملغاة'];
+const TSTAT = ['مقترحة', 'لم تبدأ', 'قيد التنفيذ', 'بانتظار الموافقة', 'بانتظار رد', 'مؤجلة', 'مكتملة', 'ملغاة'];
 const OTYPE = ['قرار', 'أمر/توجيه', 'ملاحظة', 'تنفيذ', 'مناقشة', 'تأجيل', 'إلغاء', 'موافقة', 'رفض'];
 const OSTAT = ['ساري', 'تغيّر', 'انتهى'];
 const CHAN = ['اجتماع', 'محادثة النظام', 'واتساب', 'مكالمة', 'وجهًا لوجه', 'إيميل'];
@@ -197,6 +197,17 @@ const seeAll = () => isViewer() || myScope() === 'الإدارة';
 const canEdit = () => access() === 'admin' || access() === 'super';
 const isSuper = () => access() === 'super' && myScope() === 'الإدارة';
 const isLead = () => access() === 'super';
+/* الموافقة: الأدمن يخلّص، وسوبر أدمن فريقه يوافق، وبعدها بس تنقفل وتوصل للإدارة. ما فيه سوبر بالفريق؟ سوبر أدمن المدير */
+const WAIT = 'بانتظار الموافقة';
+function approversOf(n) {
+  const m = memOf(n); if (!m) return []; const all = rawM().filter(x => x.access === 'super' && x.name !== n);
+  const mine = all.filter(x => scopeOf(x) === scopeOf(m) || (m.team && x.team === m.team)), L = mine.length ? mine : all.filter(x => scopeOf(x) === 'الإدارة');
+  const vis = L.filter(x => !x.hidden); return (vis.length ? vis : L).map(x => x.name);
+}
+const needsOk = n => ((db.settings || {}).rules || {}).leadApproval !== false && !!n && (memOf(n) || {}).access === 'admin' && approversOf(n).length > 0;
+const okNames = n => approversOf(n).join(' أو ') || 'السوبر أدمن';
+const myOk = t => t.status === WAIT && approversOf(t.owner).includes(me);
+const canOk = t => !!t && t.status === WAIT && t.owner !== me && (isSuper() || approversOf(t.owner).includes(me));
 /* المحاضر والملفات: السوبر أدمن بس يكتب ويرفع، ويحدد لمين (الكل، فريق، أو الإدارة) */
 const AUDL = { 'الكل': 'الكل', 'التسويق': 'فريق التسويق', 'التقني': 'فريق التقنية', 'الإدارة': 'الإدارة فقط' };
 const audOpts = k => isSuper() ? Object.entries(AUDL).filter(([v]) => k !== 'f' || v !== 'الكل') : isLead() && AUDL[myScope()] ? [[myScope(), AUDL[myScope()]]] : [];
