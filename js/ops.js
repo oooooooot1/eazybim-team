@@ -55,7 +55,7 @@ function opsMini(team) {
   const t = techStat(); return `<div class="omini" data-go="tech?ot=fb"><span class="${t.nw ? 'hot' : ''}"><b>${t.nw}</b> ملاحظة جديدة</span><span><b>${t.work}</b> قيد المعالجة</span><span class="${t.late ? 'hot' : ''}"><b>${t.late}</b> ملاحظة متأخرة</span><span><b>${pct1(t.done, t.total - t.pend)}</b> إنجاز الملاحظات</span></div>`;
 }
 
-const OTABS_T = { 'التسويق': [['tasks', 'المهام', 'tasks'], ['offices', 'المكاتب', 'team'], ['survey', 'تحليل الاستبيان', 'reports'], ['gate', 'خطة الإطلاق', 'launch'], ['plan', 'خطة التسويق', 'cal']], 'التقني': [['tasks', 'المهام', 'tasks'], ['fb', 'الملاحظات والاقتراحات', 'bulb']] };
+const OTABS_T = { 'التسويق': [['tasks', 'المهام', 'tasks'], ['meet', 'الاجتماع اليومي', 'meetings'], ['offices', 'المكاتب', 'team'], ['survey', 'تحليل الاستبيان', 'reports'], ['gate', 'خطة الإطلاق', 'launch'], ['plan', 'خطة التسويق', 'cal']], 'التقني': [['tasks', 'المهام', 'tasks'], ['meet', 'الاجتماع اليومي', 'meetings'], ['fb', 'الملاحظات والاقتراحات', 'bulb']] };
 const opsTab = team => { const L = OTABS_T[team] || []; return L.some(x => x[0] === q.ot) ? q.ot : 'tasks'; };
 function opsTabs(team) {
   const cur = opsTab(team), m = team === 'التسويق' ? mktStat() : null, t = team === 'التقني' ? techStat() : null;
@@ -64,13 +64,13 @@ function opsTabs(team) {
 }
 function opsBody(team) {
   const t = opsTab(team);
-  return t === 'offices' ? offView() : t === 'survey' ? survView() : t === 'gate' ? gateView() : t === 'plan' ? planView() : t === 'fb' ? fbView() : '';
+  return t === 'meet' ? meetView([team]) : t === 'offices' ? offView() : t === 'survey' ? survView() : t === 'gate' ? gateView() : t === 'plan' ? planView() : t === 'fb' ? fbView() : '';
 }
 function bindOps(team) {
   $$('[data-otab]').forEach(b => b.onclick = () => setQ({ ot: b.dataset.otab === 'tasks' ? '' : b.dataset.otab, of: '', oq: '', fs: '', ft: '', fq: '' }));
   $$('[data-ot]').forEach(b => b.onclick = () => { const [k, ...rest] = b.dataset.ot.split('&'); const p = { ot: k }; rest.forEach(x => { const [a, v] = x.split('='); p[a] = v; }); setQ(p); });
   const t = opsTab(team);
-  if (t === 'offices') bindOff(); if (t === 'survey') bindSurv(); if (t === 'gate') bindGate(); if (t === 'plan') bindPlan(); if (t === 'fb') bindFb();
+  if (t === 'meet') bindMeet(); if (t === 'offices') bindOff(); if (t === 'survey') bindSurv(); if (t === 'gate') bindGate(); if (t === 'plan') bindPlan(); if (t === 'fb') bindFb();
 }
 
 /* ================= المكاتب ================= */

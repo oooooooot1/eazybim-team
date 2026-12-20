@@ -52,7 +52,7 @@ function exportDoc(title, html) {
 const AL = d => `<svg class="i sm" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 function pMinutes() {
   const M = db.minutes || [], id = q.id && M.some(m => m.id === q.id) ? q.id : (M[0] || {}).id, m = M.find(x => x.id === id);
-  return `${ph('minutes', 'الاجتماعات والمحاضر', 'مفكرة الاجتماعات: تكتب فيها زي Word، وتنحفظ لحالها، وأي سطر يصير مهمة أو قرار', isLead() ? `<button class="btn" id="newDoc">${ic('plus')} محضر جديد</button>` : '')}
+  return `${ph('minutes', 'المحاضر', 'مفكرة المحاضر الطويلة: تكتب فيها زي Word، وتنحفظ لحالها، وأي سطر يصير مهمة أو قرار', isLead() ? `<button class="btn" id="newDoc">${ic('plus')} محضر جديد</button>` : '')}
   <div class="wd"><div class="card docs" style="padding:12px"><div style="font-weight:800;color:var(--navy);padding:4px 8px 8px">المحاضر (${M.length})</div>
       ${M.map(x => `<div class="di ${x.id === id ? 'on' : ''}" data-doc="${x.id}">${ic('word')}<div style="min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.title)}</div><small>${esc(AUDL[audOf(x)] || audOf(x))} · ${esc(x.updatedBy || x.createdBy || '')} · ${esc(nice((x.updatedAt || x.createdAt || '').slice(0, 10)))}${lockedByOther(x) ? ' · ✎ ' + esc(x.lock.by) : ''}</small></div></div>`).join('') || '<div class="empty">ما فيه محاضر</div>'}
       <div class="outline" id="outline"></div></div>

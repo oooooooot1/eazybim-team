@@ -961,3 +961,15 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(34,195,224,.16
 .okbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--amberbg);border:1px solid #F5D9A8;border-radius:12px;padding:12px 14px;margin-bottom:14px}.okbar .muted{font-size:13px}.okbar .sp{flex:1}
 .lockbar.bk{background:#FFF1F0;color:#A32A1C;border-color:#F6C9C3}.lockbar.bk b{display:inline}.tcard .tm .wt{color:#9A5B0C}
 @media(max-width:760px){.pendr{flex-wrap:wrap}.pendr .pt{flex-basis:calc(100% - 50px)}.pendr .btn{flex:1}.okbar .btn{flex:1}}
+
+/* v33: الاجتماع اليومي لكل فريق */
+.mtop{margin-bottom:16px}.mcard .ch .tbi{width:38px;height:38px;object-fit:contain}.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.mgrid.solo{grid-template-columns:1fr}
+.mmeta{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:13px;font-weight:700;margin-bottom:10px}
+.msec{margin:0 0 12px}.msec>b{display:block;color:var(--navy);margin-bottom:2px}.msec ul{margin:0;padding-inline-start:20px}.msec li{margin:2px 0;overflow-wrap:anywhere}.msec.dec>b{color:var(--green)}.msec.blk>b{color:var(--red)}
+.mtask{display:flex;align-items:center;gap:10px;padding:8px 12px;margin-top:6px;background:var(--sky2);border-radius:12px}.mtask>span:first-child{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}.mtask small{color:var(--mute)}
+.mrep{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.mrh{font-weight:800;color:var(--navy);margin-bottom:8px}.mr{display:flex;gap:10px;padding:8px 0}.mr>div{min-width:0;flex:1;font-size:14px}.mrl{white-space:pre-wrap;overflow-wrap:anywhere}.mr .nx{color:var(--blue)}.mr .bl{color:var(--red)}
+.mcard .acts{align-items:center}.mcard .acts .sp{flex:1}tr.mcur td{background:var(--sky)}
+.mstrip{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-bottom:16px;padding:12px 18px}.mstrip .h{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--navy)}.ms{display:flex;align-items:center;gap:8px;font-weight:700}
+.matt{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:12px;padding:5px 10px;font-weight:700;cursor:pointer}.matt input{width:auto}
+.mtr{display:grid;grid-template-columns:1fr 170px 150px auto;gap:8px;margin-bottom:8px}
+@media(max-width:1100px){.mgrid{grid-template-columns:1fr}}@media(max-width:760px){.mtr{grid-template-columns:1fr 1fr auto}.mtask{flex-wrap:wrap}.mtask>span:first-child{flex-basis:100%}.mtr input[data-mt=title]{grid-column:1/-1}.mstrip{gap:10px}.ms{width:100%}.ms span:first-child{flex:1}}

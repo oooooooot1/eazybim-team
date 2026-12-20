@@ -8,7 +8,8 @@ const NAV = [
   ['tasks', 'المهام والأولويات', 'tasks', 'a', 'hide'],
   ['orders', 'سجل الأوامر والقرارات', 'orders', 'a'],
   ['reports', 'التقارير والمتابعة', 'reports', 'a'],
-  ['minutes', 'الاجتماعات والمحاضر', 'minutes', 'a'],
+  ['meetings', 'الاجتماعات اليومية', 'meetings', 'v'],
+  ['minutes', 'المحاضر', 'minutes', 'a'],
   ['launch', 'خطة الإطلاق', 'launch', 'a', 'hide'],
   ['team', 'الفريق والصلاحيات', 'team', 'a'],
   ['files', 'الملفات والمستندات', 'files', 'a'],
@@ -17,7 +18,7 @@ const NAV = [
 ];
 const LV = { viewer: 0, admin: 1, super: 2 }, NEED = { v: 0, a: 1, s: 2 };
 const allowed = r => { if (r === 'account') return true; const n = NAV.find(x => x[0] === r); if (!n) return false;
-  if (n[3] === 's') return isSuper(); if (r === 'mkt') return seeAll() || myScope() === 'التسويق'; if (r === 'tech') return seeAll() || myScope() === 'التقني'; return true; };
+  if (n[3] === 's') return isSuper(); if (r === 'meetings') return seeTeams().length > 0; if (r === 'mkt') return seeAll() || myScope() === 'التسويق'; if (r === 'tech') return seeAll() || myScope() === 'التقني'; return true; };
 let route = 'home', q = {};
 function parseRoute() {
   const h = location.hash.replace(/^#\/?/, ''); const [r, s] = h.split('?');
@@ -118,7 +119,7 @@ new MutationObserver(pwEyes).observe(document.documentElement, { childList: true
 
 /* أي زر مقفول: الضغط عليه يقول السبب بدل ما يسكت */
 document.addEventListener('click', e => { const l = e.target.closest('[data-lock]'); if (!l) return; e.preventDefault(); e.stopPropagation(); toast(l.dataset.lock); }, true);
-const PAGES = () => ({ home: pHome, mkt: pMkt, tech: pTech, tasks: pTasks, orders: pOrders, reports: pReports, minutes: pMinutes, launch: pLaunch, team: pTeam, member: pMember, files: pFiles, settings: pSettings, account: pAccount });
+const PAGES = () => ({ home: pHome, mkt: pMkt, tech: pTech, tasks: pTasks, orders: pOrders, reports: pReports, meetings: pMeetings, minutes: pMinutes, launch: pLaunch, team: pTeam, member: pMember, files: pFiles, settings: pSettings, account: pAccount });
 function render() {
   if (!db.members) return; project();
   // الدخول مربوط باسم المستخدم: لو اسم الشخص تغيّر من جهاز ثاني يلحقه هنا
@@ -296,6 +297,7 @@ function notes() {
   }
   if (N.daily !== false && canEdit() && !autoDone(me).length && !(db.daily || []).some(r => r.member === me && r.date === today()) && new Date().getHours() >= 16)
     add(true, 'edit', 'إنجاز اليوم: الساعة 6 ينرسل لمديرك', today(), () => dailyModal());
+  meetNotes(add, seen);
   return out.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
 }
 function bellPop(anchor) {

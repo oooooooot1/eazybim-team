@@ -28,6 +28,7 @@ function openTarget(t) {
   if (t.task && db.tasks && db.tasks.some(x => x.id === t.task)) return taskModal(t.task);
   if (t.ord && db.decisions && db.decisions.some(x => x.id === t.ord)) return orderModal(t.ord);
   if (t.daily) return dailyModal();
+  if (t.meet) return meetModal(t.meet);
   if (t.route) go(t.route, t.q || {});
 }
 
@@ -79,7 +80,7 @@ function permCard() {
 /* مين يوصله إشعار «خلّص مهمته»: الإدارة العليا (المدير العام وسوبر المدير) ومدير صاحب المهمة واللي طلبها. توصلهم بعد موافقة سوبر أدمن الفريق بس */
 function watchDone(t) { if (!t.owner || t.owner === me) return false; const mg = typeof managerOf === 'function' ? managerOf(t.owner) : null; return isSuper() || (mg && mg.name === me) || t.requestedBy === me; }
 /* وش تغيّر بين نسختين من البيانات: كل حدث من شخص ثاني يصير إشعار */
-function snapDb() { return JSON.parse(JSON.stringify({ tasks: db.tasks || [], decisions: db.decisions || [], daily: db.daily || [], minutes: db.minutes || [], files: db.files || [] })); }
+function snapDb() { return JSON.parse(JSON.stringify({ tasks: db.tasks || [], decisions: db.decisions || [], daily: db.daily || [], minutes: db.minutes || [], meetings: db.meetings || [], files: db.files || [] })); }
 function diffNotify(P) {
   if (!P || !me) return;
   const ev = [], byId = a => Object.fromEntries((a || []).map(x => [x.id, x])), cut = s => String(s || '').replace(/\s+/g, ' ').slice(0, 110);
@@ -107,6 +108,8 @@ function diffNotify(P) {
   (db.daily || []).filter(r => r.member !== me && (!pr[r.id] || (pr[r.id].updatedAt || '') !== (r.updatedAt || ''))).forEach(r => ev.push({ title: '🏆 إنجاز اليوم', body: `${r.member} ${pr[r.id] ? 'حدّث' : 'سجّل'} إنجازه${r.did ? ': ' + cut(r.did).slice(0, 80) : ''}`, icon: '🏆', sound: 'done', target: { route: 'reports' }, w: 2 }));
   const pm = byId(P.minutes);
   (db.minutes || []).filter(m => !pm[m.id] && (m.createdBy || '') !== me).forEach(m => ev.push({ title: '📝 محضر جديد', body: `${m.createdBy || ''}: ${cut(m.title)}`, icon: '📝', target: { route: 'minutes', q: { id: m.id } }, w: 2 }));
+  const pq = byId(P.meetings);
+  (db.meetings || []).filter(m => m.done && !(pq[m.id] || {}).done && m.doneBy !== me).forEach(m => ev.push({ title: `🗓 ${mtName(m.team)} رفع اجتماعه`, body: `${m.doneBy}: ${cut(m.notes)}`, icon: '🗓', sound: 'done', target: { route: 'meetings', q: { d: m.date } }, w: 4 }));
   const pf = byId(P.files);
   (db.files || []).filter(f => !pf[f.id] && (f.createdBy || '') !== me).forEach(f => ev.push({ title: '📎 ملف جديد', body: `${f.createdBy || ''}: ${cut(f.name)}`, icon: '📎', target: { route: 'files' }, w: 1 }));
   if (!ev.length) return;

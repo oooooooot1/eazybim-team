@@ -102,7 +102,7 @@ function pHome() {
   const BIG = { layers: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 16.5 9.5 5 9.5-5" opacity=".55"/></svg>', check: '<svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" stroke-width="2.6"/></svg>', clock: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>', bang: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5" stroke-width="2.6"/><circle cx="12" cy="16.4" r="1.1" fill="currentColor" stroke="none"/></svg>' };
   const TI = { cur: 'team', pri: 'flag', back: 'layers', ph: 'list' };
   const BRD = [['التسويق', 'التسويق', 'مدير التسويق', 'أخصائي التسويق'], ['التقني', 'التقنية', 'مدير التقنية', 'أخصائي البرمجة']].filter(([tm]) => seeAll() || myScope() === tm);
-  return `${typeof liveCard === 'function' ? liveCard() : ''}${pendBox()}<div class="dash2 ${BRD.length === 1 ? 'solo' : ''}">
+  return `${typeof liveCard === 'function' ? liveCard() : ''}${pendBox()}${meetStrip()}<div class="dash2 ${BRD.length === 1 ? 'solo' : ''}">
     <div class="a-kpi">
       ${st('blue', img3d(1), 'إجمالي المهام', T.length)}
       ${st('green', img3d(2), 'مكتملة', done)}
@@ -239,7 +239,7 @@ const backlog = t => t.status === 'مقترحة' || t.status === 'مؤجلة' ||
 function phaseList() {
   return (S().phases || []).map(p => { const pr = phaseProgress(p); return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;gap:10px;align-items:center;font-weight:800"><i style="width:10px;height:10px;border-radius:50%;background:${esc(p.color)}"></i>${esc(p.name)}<span class="sp" style="flex:1"></span><span class="muted" style="font-size:13px">${esc(dShort(p.start))} ← ${esc(dShort(p.end))}</span><b>${pr.pct}%</b></div><div class="bar" style="margin-top:6px;height:8px"><i style="width:${pr.pct}%;background:${esc(p.color)}"></i></div></div>`; }).join('') || '<div class="empty">ما فيه مراحل</div>';
 }
-pHome.bind = () => {
+pHome.bind = () => { bindMeet();
   $$('[data-cyc]').forEach(b => b.onclick = ev => { ev.stopPropagation(); const t = db.tasks.find(x => x.id === b.dataset.cyc); if (!t) return; const i = CYC.indexOf(t.status); quickStatus(t.id, CYC[(i + 1) % CYC.length]); });
   $$('[data-nb]').forEach(b => b.onclick = () => taskModal(null, { team: b.dataset.nb }));
   $$('[data-ht]').forEach(b => b.onclick = () => setQ({ ht: b.dataset.ht }));
@@ -708,6 +708,7 @@ function launchModal(id) {
 const PERMS = [
   ['يشوف', (a, sc) => a === 'viewer' || sc === 'الإدارة' ? 'الكل' : sc === 'التسويق' ? 'التسويق + الإدارة' : 'التقنية + الإدارة'],
   ['يضيف مهام وأوامر ومحاضر وملفات', (a) => a === 'viewer' ? 0 : 1],
+  ['يسجّل الاجتماع اليومي', (a, sc) => a === 'viewer' ? 0 : sc !== 'الإدارة' ? 'فريقه' : a === 'super' ? 'الكل' : 0],
   ['يوزّع مهام على غيره', (a, sc) => a !== 'super' ? 0 : sc === 'الإدارة' ? 'الكل' : 'فريقه'],
   ['يعدّل مهام غيره', (a, sc) => a !== 'super' ? 0 : sc === 'الإدارة' ? 'الكل' : 'فريقه'],
   ['يحذف', (a, sc) => a !== 'super' ? 0 : sc === 'الإدارة' ? 'الكل' : 'فريقه'],
@@ -817,7 +818,7 @@ function fileModal(id) {
 /* ---------- الإعدادات (سوبر أدمن) ---------- */
 let SD = null, sdSaved = '';
 const STABS = [['general', 'الإعدادات العامة', 'settings'], ['tasks', 'إدارة المهام', 'tasks'], ['phases', 'المشاريع والإطلاق', 'launch'], ['notify', 'التنبيهات والإشعارات', 'bell'], ['security', 'الحسابات والأمان', 'shield'], ['backup', 'النسخ الاحتياطي', 'db'], ['log', 'سجل التغييرات', 'history']];
-const RULES = [['requireOwner', 'لازم مسؤول لكل مهمة', 'ما تنحفظ مهمة مفتوحة بدون شخص واحد مسؤول عنها'], ['requireDue', 'لازم موعد نهائي', 'كل مهمة مفتوحة لها تاريخ'], ['autoDueFromSla', 'الموعد تلقائي حسب الأولوية', 'لو انترك فاضي: عاجل يوم، مرتفع 3، متوسط 7…'], ['postponeNeedsReview', 'التأجيل لازم له موعد مراجعة', 'للمهام والأوامر، عشان ما يضيع شي زي «البلوكات»'], ['noteToClose', 'لا إغلاق بدون مخرجات', 'يكتب وش انسلّم قبل «مكتملة»'], ['leadApproval', 'موافقة السوبر أدمن قبل القفل', 'الأدمن يخلّص، وسوبر أدمن فريقه يتأكد ويوافق، وبعدها تنقفل وتوصل للإدارة']];
+const RULES = [['requireOwner', 'لازم مسؤول لكل مهمة', 'ما تنحفظ مهمة مفتوحة بدون شخص واحد مسؤول عنها'], ['requireDue', 'لازم موعد نهائي', 'كل مهمة مفتوحة لها تاريخ'], ['autoDueFromSla', 'الموعد تلقائي حسب الأولوية', 'لو انترك فاضي: عاجل يوم، مرتفع 3، متوسط 7…'], ['postponeNeedsReview', 'التأجيل لازم له موعد مراجعة', 'للمهام والأوامر، عشان ما يضيع شي زي «البلوكات»'], ['noteToClose', 'لا إغلاق بدون مخرجات', 'يكتب وش انسلّم قبل «مكتملة»'], ['leadApproval', 'موافقة السوبر أدمن قبل القفل', 'الأدمن يخلّص، وسوبر أدمن فريقه يتأكد ويوافق، وبعدها تنقفل وتوصل للإدارة'], ['meetWeekend', 'الجمعة والسبت بدون اجتماع', 'ما يرن جرس الاجتماع اليومي فيها ولا تنحسب على الفريق']];
 const NOTIF = [['assigned', 'مهمة لك انضافت أو تعدّلت', 'tasks'], ['late', 'مهامك المتأخرة', 'alert'], ['mention', 'أحد ذكرك بـ @ في تعليق', 'msg'], ['review', 'مهام تنتظر موافقتك', 'eye'], ['orders', 'أوامر موجّهة لك، وتأجيلات وصل موعد مراجعتها', 'orders'], ['daily', 'تذكير إنجاز اليوم (بعد 12 الظهر)', 'edit']];
 function pSettings() {
   const tab = q.tab || 'general';
@@ -838,7 +839,7 @@ function sGeneral() {
 }
 function sTasks() {
   const load = db.members.map(m => [m.name, (db.tasks || []).filter(t => t.owner === m.name && isOpen(t)).length]), mx = Math.max(5, ...load.map(x => x[1]));
-  return `<div class="sgrid"><div class="card sc"><h3>${ic('shield', 'sm')} قواعد المهام</h3><div class="d">النظام يطبّقها وقت الحفظ</div>${RULES.map(([k, l, d]) => `<div class="tg"><div>${esc(l)}<div class="muted" style="font-size:12px;font-weight:600">${esc(d)}</div></div>${sw('rules.' + k, k === 'leadApproval' ? (SD.rules || {})[k] !== false : (SD.rules || {})[k])}</div>`).join('')}</div>
+  return `<div class="sgrid"><div class="card sc"><h3>${ic('shield', 'sm')} قواعد المهام</h3><div class="d">النظام يطبّقها وقت الحفظ</div>${RULES.map(([k, l, d]) => `<div class="tg"><div>${esc(l)}<div class="muted" style="font-size:12px;font-weight:600">${esc(d)}</div></div>${sw('rules.' + k, ['leadApproval', 'meetWeekend'].includes(k) ? (SD.rules || {})[k] !== false : (SD.rules || {})[k])}</div>`).join('')}</div>
     <div class="card sc"><h3>${ic('flag', 'sm')} مستويات الأولوية والمدة (SLA)</h3><div class="d">المدة = كم يوم من إنشاء المهمة لموعدها التلقائي</div>
       <table class="tbl"><thead><tr><th>الأولوية</th><th>اللون</th><th>المدة (أيام)</th></tr></thead><tbody>${(SD.priorities || []).map((p, i) => `<tr><td>${priFlag(p.name)}</td><td><input type="color" data-pc="${i}" value="${esc(p.color)}" style="width:46px;height:32px;padding:2px"></td><td><input type="number" min="1" max="90" data-ps="${i}" value="${p.sla}" style="width:80px"></td></tr>`).join('')}</tbody></table></div>
     ${listEd('types', 'أنواع المهام', 'tasks', 'تطوير، تصميم، تسويق…')}

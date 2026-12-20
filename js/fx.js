@@ -4,7 +4,7 @@
 const FX = { route: null, n: null };
 const I3D = n => `assets/3d/${n}.webp`;
 /* الأيقونات 3D لكل رأس صفحة */
-const PH3D = { files: 7, launch: 9, minutes: 8, orders: 12, reports: 5, team: 11, user: 10, tasks: 1 };
+const PH3D = { files: 7, launch: 9, minutes: 8, meetings: 8, orders: 12, reports: 5, team: 11, user: 10, tasks: 1 };
 const img3d = (n, cls = '') => `<img class="i3d ${cls}" src="${I3D(n)}" alt="" draggable="false" onerror="this.remove()">`;
 
 function fxAfterRender() {
