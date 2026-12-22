@@ -16,6 +16,7 @@ async function refresh(manual, knownHead) {
     if (!manual) diffNotify(before);
     if (route === 'minutes' && !ED.dirty) ED.html = null;
     if (!$('#modal').hidden) { refresh.dirty = true; return; }
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.pe')) { refresh.dirty = true; return; } // يعدّل نص في إنتاج التسويق: ما نقطع عليه
     if ($('#qa') && $('#qa').contains(document.activeElement)) { refresh.dirty = true; return; } // يكتب مهمة جديدة: لا نقطع عليه // نافذة مفتوحة: نحدّث الصفحة بعد ما تنقفل
     render.keep = true; render(); if (manual) toast('تحدّث');
   } catch (e) { if (e.status === 401) toast('مفتاح النظام انتهى. السوبر أدمن يجدّده من الإعدادات.', true); else if (manual) toast(errMsg(e), true); }

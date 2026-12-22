@@ -2,7 +2,7 @@
 'use strict';
 const CFG = { owner: 'oooooooot1', repo: 'eazybim-team-data', branch: 'main' };
 const AUTH = { owner: 'oooooooot1', repo: 'eazybim-team-auth', branch: 'main' };
-const FILES = ['members', 'settings', 'tasks', 'decisions', 'launch', 'daily', 'files', 'minutes', 'chat', 'offices', 'feedback', 'ops', 'meetings'];
+const FILES = ['members', 'settings', 'tasks', 'decisions', 'launch', 'daily', 'files', 'minutes', 'chat', 'offices', 'feedback', 'ops', 'meetings', 'production'];
 const OBJ = new Set(['settings', 'chat', 'ops']);
 const DEMO = /[?&]demo\b/.test(location.search);
 const API = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://api.github.com';
@@ -227,6 +227,7 @@ function scopeFilter(f, d) {
   if (f === 'launch') return [];
   if (f === 'offices') return my === 'التسويق' ? d : [];
   if (f === 'feedback') return my === 'التقني' ? d : [];
+  if (f === 'production') return my === 'التسويق' ? d : [];
   if (f === 'meetings') return d.filter(x => x.team === my || x.team === meM().team);
   if (f === 'files') return d.filter(x => x.createdBy === me || fileAud(x) === my);
   if (['decisions', 'minutes', 'files', 'daily'].includes(f)) return d.filter(x => { if (x.team) return mine(x) || x.team === 'الكل' || x.team === my; const s = x.team || sc(x.createdBy || x.member); return mine(x) || !(x.createdBy || x.member || x.team) || s === 'الإدارة' || s === my || (x.assignee && (sc(x.assignee) === my || tm(x.assignee) === my)); });
