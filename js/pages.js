@@ -754,8 +754,14 @@ function memberModal(id) {
       const o = readForm(F); if (!o.name || !o.role) return toast('اكتب الاسم والمسمّى', true);
       if (!m && names().includes(o.name)) return toast('الاسم موجود', true);
       const [ac, sc] = (o.role2 || 'viewer|').split('|'); delete o.role2; o.access = ac; o.scope = sc;
-      if (m && m.name === me && !(ac === 'super' && sc === 'الإدارة')) return toast('ما تقدر تنزّل صلاحيتك عن «سوبر أدمن مدير»', true);
-      close(); await act(() => mutate('members', arr => { let x = id ? arr.find(a => a.id === id) : null; if (!x) { x = { id: 'm' + (arr.reduce((a, b) => Math.max(a, +String(b.id).slice(1) || 0), 0) + 1), username: '' }; arr.push(x); } Object.assign(x, o, { photo }); }, id ? `عدّل بيانات ${o.name}` : `أضاف ${o.name} للفريق`));
+      // ينزّل صلاحيته بنفسه: مسموح بتأكيد، بشرط يبقى سوبر أدمن مدير ثاني عنده حساب (يرجّعها له)
+      const down = !!m && m.name === me && !(ac === 'super' && sc === 'الإدارة');
+      const others = arr => arr.some(x => x.name !== me && x.access === 'super' && scopeOf(x) === 'الإدارة' && x.username);
+      const LAST = 'أنت آخر «سوبر أدمن مدير» عنده حساب. عيّن واحد ثاني قبل، عشان ما ينقفل النظام على الكل';
+      if (down && !others(rawM())) return toast(LAST, true);
+      close();
+      if (down && !await confirmBox(`تنزّل صلاحيتك إلى «${esc(roleName(ac, sc))}»؟<br>ما راح تقدر تفتح الإعدادات ولا تدير الحسابات والصلاحيات، وما ترجع إلا لو رفعك سوبر أدمن مدير ثاني.`, 'نزّل صلاحيتي')) return;
+      await act(() => mutate('members', arr => { if (down && !others(arr)) throw new Error(LAST); let x = id ? arr.find(a => a.id === id) : null; if (!x) { x = { id: 'm' + (arr.reduce((a, b) => Math.max(a, +String(b.id).slice(1) || 0), 0) + 1), username: '' }; arr.push(x); } Object.assign(x, o, { photo }); }, id ? `عدّل بيانات ${o.name}` : `أضاف ${o.name} للفريق`));
     };
     const d = $('#del'); if (d) d.onclick = async () => { close(); if (await confirmBox(`تحذف ${esc(m.name)} من الفريق؟ مهامه تبقى باسمه، وحسابه ${m.username ? 'لازم توقفه قبل' : 'ما عنده'}.`, 'حذف')) {
       if (m.username) return toast('أوقف حسابه أول', true); act(() => mutate('members', arr => { arr.splice(arr.findIndex(a => a.id === id), 1); }, `حذف ${m.name} من الفريق`), 'انحذف'); } };
