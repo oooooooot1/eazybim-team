@@ -562,7 +562,7 @@ function orderModal(id, preset = {}) {
 function pReports() {
   const tab = q.tab || 'daily';
   const T = { daily: 'إنجازات اليوم', perf: 'أداء الفريق وتوزيع الحمل', week: 'ملخص الأسبوع' };
-  return `${ph('reports', 'التقارير والمتابعة', 'إنجاز كل واحد يوميًا، والحمل على كل شخص، وملخص الأسبوع', canEdit() ? `<button class="btn" id="addR">${ic('edit')} سجّل إنجازك اليوم</button>` : '')}
+  return `${ph('reports', 'التقارير والمتابعة', 'إنجاز كل واحد يوميًا، والحمل على كل شخص، وملخص الأسبوع', canEdit() ? `<div class="phb">${typeof canReport === 'function' && canReport() ? `<button class="btn ghost" id="repPdf">${ic('download')} تقرير PDF</button>` : ''}<button class="btn" id="addR">${ic('edit')} سجّل إنجازك اليوم</button></div>` : '')}
   <div class="stabs">${Object.entries(T).map(([k, l]) => `<button data-rt="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
   ${tab === 'perf' ? perfView() : tab === 'week' ? weekView() : dailyView()}`;
 }
@@ -605,7 +605,8 @@ function weekText() {
     (late.length ? `\n\n*المتأخرة:*\n${sortTasks(late).slice(0, 10).map(t => `- ${t.title.slice(0, 70)} (${t.owner || 'بدون مسؤول'})`).join('\n')}` : '');
 }
 pReports.bind = () => {
-  $('#addR').onclick = () => dailyModal();
+  if ($('#addR')) $('#addR').onclick = () => dailyModal();
+  if ($('#repPdf')) $('#repPdf').onclick = () => reportModal({ d: q.tab === 'daily' || !q.tab ? q.d : '' });
   $$('[data-rt]').forEach(b => b.onclick = () => setQ({ tab: b.dataset.rt }));
   $$('[data-day]').forEach(b => b.onclick = () => setQ({ d: b.dataset.day }));
   const dp = $('#dpick'); if (dp) dp.onchange = () => setQ({ d: dp.value > today() ? today() : dp.value });

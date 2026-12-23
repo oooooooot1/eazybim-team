@@ -37,7 +37,7 @@ function notify(n) {
   ding(n.sound);
   const away = document.visibilityState !== 'visible' || !document.hasFocus();
   if (away && sysOn()) {
-    const o = { body: n.body || '', icon: 'assets/app-192.png', badge: 'assets/app-192.png', tag: n.tag || undefined, renotify: !!n.tag, lang: 'ar', dir: 'rtl', data: n.target || null };
+    const o = { body: n.body || '', icon: 'assets/name-192.png', badge: 'assets/name-192.png', tag: n.tag || undefined, renotify: !!n.tag, lang: 'ar', dir: 'rtl', data: n.target || null };
     if (NTF.sw && NTF.sw.showNotification) NTF.sw.showNotification(n.title, o).catch(() => sysPlain(n, o)); else sysPlain(n, o);
   }
   if (!away || !sysOn()) card(n);

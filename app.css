@@ -16,8 +16,8 @@ svg.i.sm{width:15px;height:15px} svg.i.lg{width:22px;height:22px}
 /* ===== الهيكل ===== */
 .shell{display:grid;grid-template-columns:262px 1fr;min-height:100vh}
 .side{background:linear-gradient(180deg,var(--navy) 0%,#0D2546 100%);color:#fff;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:22px 16px;overflow:auto}
-.side .logo{display:block;padding:4px 10px 6px}
-.side .logo img{width:178px;display:block}
+.side .logo{display:block;padding:4px 10px 14px}
+.side .logo img{width:160px;display:block}
 .side .tag{font-size:11px;color:#7F97B8;padding:0 12px 14px;letter-spacing:.2px}
 .who{display:flex;align-items:center;gap:12px;padding:14px 12px;margin:4px 0 16px;border-radius:12px;background:rgba(255,255,255,.05)}
 .who b{display:block;font-size:15px}
@@ -1056,3 +1056,9 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px rgba(34,195,224,.16
 .prod-tbl .rw{cursor:pointer}
 @media(max-width:1100px){.prod-b3{grid-template-columns:1fr}.prod-col{min-height:0}}
 @media(max-width:640px){.prod-h .h1{font-size:22px}.prod-steps .ps{grid-template-columns:64px 1fr 34px}.prod-steps .ps>span:nth-child(3){display:none}.prod-steps .ps.ph>span:nth-child(3){display:none}.prod-more .pm{inset-inline-start:auto;inset-inline-end:0}}
+/* تقرير الإنجازات */ .phb{display:flex;gap:10px;flex-wrap:wrap}
+.rpt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:12px}
+.rps{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.rps select,.rps input{width:auto;flex:1 1 120px;min-width:0}
+.rpf{display:block;margin-top:12px}.rpf b{display:flex;gap:8px;align-items:center;margin-bottom:6px}.rpf textarea{width:100%;font-size:14px;line-height:1.7}
+.rpv{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;max-height:66vh;overflow:auto}.rpv canvas{display:block;width:100%;height:auto;background:#fff;box-shadow:0 4px 16px rgba(16,41,75,.12)}.rpv canvas+canvas{margin-top:12px}
+@media (max-width:860px){.rpt{grid-template-columns:1fr}.rpv{max-height:none}}

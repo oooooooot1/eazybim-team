@@ -27,7 +27,7 @@ setInterval(() => { if (db.members && me) refresh(); }, 180000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && db.members && me) refresh(); });
 
 (async () => {
-  app(`<div class="login"><img class="lg" src="assets/logo.png" alt="eazyBIM"></div>`);
+  app(`<div class="login"><img class="lg" src="assets/name.png" alt="eazyBIM"></div>`);
   if (DEMO) { me = localStorage.getItem('ez_demo_me') || ''; try { await boot(); } catch (e) { app(`<div class="empty">${esc(e.message)}</div>`); } return; }
   const s = loadSession();
   if (s && s.token) {

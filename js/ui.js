@@ -82,7 +82,7 @@ function shell(body) {
   const nav = NAV.filter(n => allowed(n[0]) && !n[4]).map(([k, l, i]) => `<a href="#/${k}" class="${route === k ? 'on' : ''}">${ic(i)}<span>${l}</span>${badge[k] ? `<span class="cnt">${badge[k]}</span>` : ''}</a>`).join('');
   const n = notes(), nn = n.filter(x => x.fresh).length;
   return `<div class="shell"><aside class="side" id="side">
-    <a class="logo" href="#/home"><img src="assets/logo-dark.png" alt="eazyBIM"></a>
+    <a class="logo" href="#/home"><img src="assets/name-dark.png" alt="eazyBIM"></a>
     <div class="who" id="who" style="cursor:pointer" title="حسابي">${av(me, 46)}<div><b>${esc(me)}</b><small>${esc(roleLabel(meM()))}${DEMO ? ' · تجربة' : ''}</small></div></div>
     <nav class="nav">${nav}</nav>
     <div class="foot"><button class="chatbtn" data-chat>${ic('msg')}<span>المحادثات</span>${chatUnread() ? `<span class="cnt">${chatUnread()}</span>` : ''}</button></div>
@@ -327,7 +327,7 @@ function searchPop(inp) {
 }
 
 /* ---------- الدخول والتجهيز والحسابات ---------- */
-const LOGO = `<img class="lg" src="assets/logo.png" alt="eazyBIM">`;
+const LOGO = `<img class="lg" src="assets/name.png" alt="eazyBIM">`;
 function loginView(err, info) {
   app(`<div class="login">${FLOAT3D}<div class="box">${LOGO}
     <div class="card"><h2>تسجيل الدخول</h2><div class="muted" style="margin:-8px 0 14px;font-size:13px">نظام إدارة فريق eazyBIM الداخلي</div>
